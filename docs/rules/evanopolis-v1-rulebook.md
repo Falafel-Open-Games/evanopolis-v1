@@ -146,8 +146,7 @@ delivered first. The player then completes these steps:
 
 Development can also be ordered during another player's turn. An active player
 may order before rolling, but cannot order during their own post-roll
-resolution. The current game has no special rule for doubles and no extra turn
-for rolling doubles.
+resolution.
 
 > **Approved V1 rule — 90-second turn timer**
 >
@@ -293,7 +292,6 @@ Current V1 behavior:
 - Current raw card amounts are provisional values from 1 to 3 EVA and scale
   with the room economy profile.
 - Cards are never held in a player's hand.
-- There are no movement, property, jail-release, or player-to-player cards.
 
 If a player cannot pay a negative card in full, the player accepts game over.
 Their remaining EVA is removed from play. Their properties currently remain
@@ -316,20 +314,23 @@ been approved.
 
 ## 11. Jail
 
-Current V1 behavior:
+Approved V1 behavior:
 
 1. Landing on Jail marks the player as jailed.
 2. The landing turn ends normally after Jail is resolved.
 3. On that player's next turn, they cannot roll.
 4. They serve the sentence, are released, and the turn advances.
+5. On their following turn, they can roll normally again.
 
-There is no fine, doubles-based release, jail-release card, or additional
-movement into Jail in the current rules.
+The authoritative turn deadline continues to run during both Jail steps. If it
+expires on the landing turn, the server accepts the Jail state and advances the
+turn. If it expires on the sentence turn, the server serves the sentence,
+releases the player, and advances the turn. Disconnecting or reconnecting does
+not remove or restart the sentence.
 
-> **Decision required — approve Jail**
->
-> Confirm this one-skipped-turn behavior as final or provide the replacement
-> rules, including every way to enter and leave Jail.
+This behavior was approved for V1 and validated through both timeout steps on
+the official AWS deployment on 2026-11-30. See the
+[Jail acceptance record](../delivery/2026-11-30-jail-acceptance.md).
 
 ## 12. Start and Jackpot
 
@@ -454,7 +455,7 @@ Scope**, in the [delivery completion checklist](../delivery/completion-checklist
 - [x] Approve a single 90-second turn deadline and automatic timeout outcomes.
 - [ ] Approve all card values, ratify finite-bank rewards, and define
       unaffordable-card transfer.
-- [ ] Approve Jail behavior.
+- [x] Approve one-skipped-turn Jail behavior.
 - [ ] Approve jackpot funding, draw, payout, and leftover-fund behavior.
 - [ ] Ratify purchase allocation, exact splitting, and commission ordering;
       define referral recipients and external burn execution.
