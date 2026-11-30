@@ -51,18 +51,23 @@ The meeting leaves the exact jackpot allocation and draw behavior unspecified.
 
 Source: [`../demo/2026-09-22-client-meeting.md`](../demo/2026-09-22-client-meeting.md)
 
-### Implemented economy baseline
+### Implemented baseline
 
-The current server already:
+The server now:
 
 - allocates 10% of every paid seat's ticket to the initial jackpot;
 - exposes an authoritative `jackpot_balance_micro` in match snapshots;
 - adds 10% of each bank-directed gameplay payment to that balance;
 - records one jackpot attempt when a player passes or lands exactly on Start;
+- resolves the attempt from a private, domain-separated deterministic stream;
+- transfers and resets the complete pool on a win;
+- settles any remaining pool to the winner when the match ends;
+- emits authoritative draw and final-settlement events; and
 - keeps the private match seed hidden during play and reveals it after the match.
 
-The server does not yet resolve the attempt, transfer a prize, reset the pool,
-or emit a jackpot result. The client does not yet show the roulette.
+The Godot client presents each funded draw through the sequential server-event
+presentation queue and records both draw results and final settlement in its
+event history.
 
 Source: [`buy-in-scaling-proposal.md`](buy-in-scaling-proposal.md)
 
@@ -181,13 +186,15 @@ The public snapshot should include `jackpot_draw_count` and the current
 
 ## 6. Client Presentation
 
-Every funded draw is shown to all players and spectators through the existing
-presentation queue.
+The funded draw animation is shown only to the active player who triggered it.
+Other players and spectators are not interrupted; they receive a toast only
+when the draw awards the jackpot. Every draw remains available in event history.
 
 Minimum V1 presentation:
 
-- a six-segment roulette overlay;
-- one visually distinct `JACKPOT` segment and five neutral `NO PRIZE` segments;
+- a six-segment roulette overlay using the six seat colors;
+- only the active player's segment is labelled, while the other five colors
+  are unlabelled no-prize outcomes;
 - an animation that lands on the server-provided segment;
 - the current jackpot amount;
 - a clear win or no-prize result;

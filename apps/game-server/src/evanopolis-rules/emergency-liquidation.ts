@@ -70,8 +70,8 @@ export function emergencyLiquidationForObligation(
     (total, event) => total + Number(event.credited_micro),
     0
   );
-  const bank_excess_micro = liquidated_assets.reduce(
-    (total, event) => total + Number(event.bank_excess_micro),
+  const forfeited_micro = liquidated_assets.reduce(
+    (total, event) => total + Number(event.forfeited_micro),
     0
   );
   return {
@@ -86,8 +86,8 @@ export function emergencyLiquidationForObligation(
         obligation_micro,
         credited_eva: Number(formatEvaMicro(credited_micro)),
         credited_micro,
-        bank_excess_eva: Number(formatEvaMicro(bank_excess_micro)),
-        bank_excess_micro,
+        forfeited_eva: Number(formatEvaMicro(forfeited_micro)),
+        forfeited_micro,
         development_count,
         property_count,
         assets_liquidated_count: liquidated_assets.length
@@ -280,7 +280,7 @@ function playerBalance(state: EvanopolisMatchState, player_id: string): number {
 interface LiquidationSettlement {
   readonly state: EvanopolisMatchState;
   readonly credited_micro: number;
-  readonly bank_excess_micro: number;
+  readonly forfeited_micro: number;
 }
 
 function settleLiquidationValue(
@@ -290,16 +290,20 @@ function settleLiquidationValue(
   liquidation_value_micro: number
 ): LiquidationSettlement {
   const shortfall_micro = Math.max(0, target_balance_micro - playerBalance(state, player_id));
-  const credited_micro = Math.min(liquidation_value_micro, shortfall_micro);
-  const bank_excess_micro = liquidation_value_micro - credited_micro;
+  const credited_micro = Math.min(
+    liquidation_value_micro,
+    shortfall_micro,
+    state.bank_reserve_micro
+  );
+  const forfeited_micro = liquidation_value_micro - credited_micro;
   return {
     state: {
       ...state,
       players: creditPlayer(state.players, player_id, credited_micro),
-      bank_reserve_micro: state.bank_reserve_micro + bank_excess_micro
+      bank_reserve_micro: state.bank_reserve_micro - credited_micro
     },
     credited_micro,
-    bank_excess_micro
+    forfeited_micro
   };
 }
 
@@ -341,8 +345,8 @@ function liquidationEvent(
     liquidation_value_micro,
     credited_eva: Number(formatEvaMicro(settlement.credited_micro)),
     credited_micro: settlement.credited_micro,
-    bank_excess_eva: Number(formatEvaMicro(settlement.bank_excess_micro)),
-    bank_excess_micro: settlement.bank_excess_micro,
+    forfeited_eva: Number(formatEvaMicro(settlement.forfeited_micro)),
+    forfeited_micro: settlement.forfeited_micro,
     ...details
   };
 }

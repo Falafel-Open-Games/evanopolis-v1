@@ -12,6 +12,7 @@ function baseState(overrides: Partial<EvanopolisMatchState> = {}): EvanopolisMat
     match_id: "liquidation-test",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: 50,
     entry_fee_tier: "custom",
     ticket_micro: 50_000_000,
@@ -53,6 +54,14 @@ function baseState(overrides: Partial<EvanopolisMatchState> = {}): EvanopolisMat
   };
 }
 
+function monetaryTotal(state: EvanopolisMatchState): number {
+  return state.players.reduce((total, player) => total + player.eva_balance_micro, 0)
+    + state.bank_reserve_micro
+    + state.jackpot_balance_micro
+    + state.referral_balance_micro
+    + state.burned_eva_micro;
+}
+
 test("affordable obligations do not liquidate assets", () => {
   const state = baseState({
     players: [
@@ -76,6 +85,7 @@ test("affordable obligations do not liquidate assets", () => {
 
 test("liquidation cancels pending orders then removes delivered development only as needed", () => {
   const state = baseState({
+    bank_reserve_micro: 1_600_000,
     terrain_ownership: [{ space_id: "terrain_caracas_1", owner_player_id: "player_1" }],
     terrain_developments: [{
       space_id: "terrain_caracas_1",
@@ -99,7 +109,7 @@ test("liquidation cancels pending orders then removes delivered development only
 
   assert.equal(result.solvent, true);
   assert.equal(result.state.players[0]?.eva_balance_micro, 1_600_000);
-  assert.equal(result.state.bank_reserve_micro, 600_000);
+  assert.equal(result.state.bank_reserve_micro, 0);
   assert.deepEqual(result.state.development_orders, []);
   assert.deepEqual(result.state.terrain_developments, []);
   assert.deepEqual(result.state.terrain_ownership, state.terrain_ownership);
@@ -114,16 +124,17 @@ test("liquidation cancels pending orders then removes delivered development only
     obligation_micro: 1_600_000,
     credited_eva: 1.6,
     credited_micro: 1_600_000,
-    bank_excess_eva: 0.6,
-    bank_excess_micro: 600_000,
+    forfeited_eva: 0.6,
+    forfeited_micro: 600_000,
     development_count: 4,
     property_count: 0,
     assets_liquidated_count: 4
   });
 });
 
-test("property liquidation uses price then board order and sends excess to the bank", () => {
+test("property liquidation uses price then board order and forfeits excess value", () => {
   const state = baseState({
+    bank_reserve_micro: 1_250_000,
     terrain_ownership: [
       { space_id: "terrain_caracas_2", owner_player_id: "player_1" },
       { space_id: "terrain_caracas_1", owner_player_id: "player_1" }
@@ -137,13 +148,59 @@ test("property liquidation uses price then board order and sends excess to the b
 
   assert.equal(result.solvent, true);
   assert.equal(result.state.players[0]?.eva_balance_micro, 1_250_000);
-  assert.equal(result.state.bank_reserve_micro, 2_250_000);
+  assert.equal(result.state.bank_reserve_micro, 0);
   assert.deepEqual(result.state.terrain_ownership, []);
   assert.deepEqual(result.state.special_property_ownership, []);
   assert.deepEqual(
     result.events.filter((event) => event.type === "asset_liquidated").map((event) => event.space_id),
     ["terrain_caracas_1", "terrain_caracas_2", "special_importer_1"]
   );
+});
+
+test("bank liquidity caps buybacks and an insolvent preflight leaves assets untouched", () => {
+  const state = baseState({
+    bank_reserve_micro: 700_000,
+    terrain_ownership: [{ space_id: "terrain_caracas_1", owner_player_id: "player_1" }],
+    terrain_developments: [{
+      space_id: "terrain_caracas_1",
+      level: 1,
+      has_container: true,
+      machine_lot_count: 0
+    }]
+  });
+
+  const result = emergencyLiquidationForObligation(state, "player_1", 800_000);
+
+  assert.equal(result.solvent, false);
+  assert.equal(result.state, state);
+  assert.deepEqual(result.events, []);
+});
+
+test("liquidation transfers EVA from the bank without changing the monetary total", () => {
+  const state = baseState({
+    bank_reserve_micro: 800_000,
+    players: [{
+      player_id: "player_1",
+      position: 0,
+      status: "active",
+      eva_balance: 0.2,
+      eva_balance_micro: 200_000
+    }],
+    terrain_ownership: [{ space_id: "terrain_caracas_1", owner_player_id: "player_1" }],
+    terrain_developments: [{
+      space_id: "terrain_caracas_1",
+      level: 1,
+      has_container: true,
+      machine_lot_count: 0
+    }]
+  });
+
+  const result = emergencyLiquidationForObligation(state, "player_1", 1_000_000);
+
+  assert.equal(result.solvent, true);
+  assert.equal(result.state.players[0]?.eva_balance_micro, 1_000_000);
+  assert.equal(result.state.bank_reserve_micro, 0);
+  assert.equal(monetaryTotal(result.state), monetaryTotal(state));
 });
 
 test("an insolvent preflight leaves every asset untouched", () => {

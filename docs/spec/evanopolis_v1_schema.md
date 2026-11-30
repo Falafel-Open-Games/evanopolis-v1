@@ -893,15 +893,17 @@ The server accepts the command only when:
 - the player has already rolled this turn
 - the active player has a pending rent or negative-card obligation
 - the active player's EVA balance is less than the obligation
-- liquidation of eligible assets can cover the complete obligation
+- bank-funded liquidation of eligible assets can cover the complete obligation
 
 When liquidation succeeds, detailed `asset_liquidated` events are followed by
 one `emergency_liquidation_completed` summary and the normal payment event. If
 the last liquidated asset is worth more than the remaining shortfall, its event
 records `liquidation_value_micro`, the smaller `credited_micro`, and the
-remainder in `bank_excess_micro`. The summary totals both credited value and
-bank excess. A successful emergency liquidation payment therefore leaves the
-player with zero spendable EVA without discarding the excess value.
+uncredited nominal remainder in `forfeited_micro`. Every credited micro-EVA is
+debited from `bank_reserve_micro`; forfeited value is credited to neither side.
+The summary totals both credited and forfeited nominal value. A successful
+emergency liquidation payment therefore leaves the player with zero spendable
+EVA while preserving the closed monetary ledger.
 
 ### `request_declare_bankruptcy`
 

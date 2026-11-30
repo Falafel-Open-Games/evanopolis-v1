@@ -40,7 +40,9 @@ Emergency liquidation begins only when all of the following are true:
 
 Before changing balances or assets, the server calculates:
 
-`available value = current EVA balance + total eligible liquidation value`
+`buyback capacity = min(total eligible liquidation value, bank reserve)`
+
+`available value = current EVA balance + buyback capacity`
 
 - If available value is at least the obligation, the player is solvent and the
   server performs automatic liquidation.
@@ -61,17 +63,18 @@ price:
 - an undeveloped terrain returns 50% of its purchase price; and
 - a special property returns 50% of its purchase price.
 
-A paid development order that has not yet been delivered is cancelled for a
-full refund of its recorded order price. This preserves the existing rule that
-an undeliverable pending order is refunded rather than treated as installed
-infrastructure.
+A paid development order that has not yet been delivered has its full recorded
+order price as its nominal cancellation value. Like every other liquidation,
+the actual refund is limited by the available bank reserve.
 
 All calculations use the match's authoritative micro-EVA integer values. No
 floating-point calculation or display rounding participates in solvency.
-Liquidation settlement is mandatory balance accounting and is not capped by
-the finite reserve used for optional positive-card and Start rewards. It does
-not reverse or alter jackpot, referral, burn, or Importer allocations already
-recorded when the asset was purchased.
+Liquidation is a bank buyback and is capped by the finite bank reserve. Every
+micro-EVA credited to the player is debited from that reserve. It does not
+reverse or alter jackpot, referral, burn, or Importer allocations already
+recorded when the asset was purchased. If the reserve cannot fund enough
+buybacks to cover the obligation, the player is insolvent and the preflight
+leaves every asset untouched.
 
 ## Deterministic Liquidation Order
 
@@ -103,17 +106,18 @@ reproducible in live play, reconnects, tests, and replays.
 
 The final liquidation may be worth more EVA than the exact shortfall. The
 player receives only the amount required to complete the mandatory payment;
-the excess liquidation value enters the finite bank reserve. The server never
+the excess nominal liquidation value is forfeited and no EVA moves for that
+portion. The server never
 liquidates another asset after the balance is sufficient. Because emergency
 liquidation begins only when the player's balance is below the obligation, a
 successful liquidation and payment leave that player with `0 EVA`.
 
 For example, a player who owes `1 EVA`, holds `0.2 EVA`, and has three machine
-lots worth `0.5 EVA` each in liquidation loses two machine lots. The first
-credits `0.5 EVA`; the second credits the remaining `0.3 EVA` shortfall and
-sends its `0.2 EVA` excess value to the bank reserve. The full obligation is
-paid, the player finishes with `0 EVA`, and the third machine lot and other
-assets stay with the player.
+lots worth `0.5 EVA` each in liquidation loses two machine lots, provided the
+bank has at least `0.8 EVA` available. The first credits `0.5 EVA`; the second
+credits the remaining `0.3 EVA` shortfall and forfeits its `0.2 EVA` excess
+nominal value. The full obligation is paid, the player finishes with `0 EVA`,
+and the third machine lot and other assets stay with the player.
 
 ## Successful Resolution
 
@@ -181,7 +185,11 @@ multiplayer validation cover:
 - cancellation of pending orders only until payment becomes affordable;
 - machine-lot, container, terrain, and special-property liquidation order;
 - deterministic tie-breaking between equal-value assets;
-- transfer of excess liquidation value to the bank reserve;
+- forfeiture of nominal liquidation value beyond the remaining shortfall;
+- insolvency without partial liquidation when the bank cannot fund enough
+  buybacks;
+- conservation of the combined player, bank, jackpot, referral, and burn
+  ledgers across liquidation;
 - successful rent and negative-card payment after liquidation;
 - player-creditor bankruptcy with delivered and pending development transfer;
 - bank-creditor bankruptcy with assets returned and development cleared;
