@@ -1,14 +1,14 @@
 # Evanopolis V1 Rulebook
 
-Status: **draft for client review and rules signoff**  
+Status: **approved V1 implementation baseline**  
 Language: English  
 Ruleset: `evanopolis_v1`
-Implementation audit: **2026-09-25**  
+Rules signoff: **2026-11-30**  
 
-This manual describes the playable V1 rules in player-facing language. It also
-identifies decisions that still require client approval. A decision block is
-part of the rules signoff agenda and must be resolved, or explicitly deferred,
-before this document can become the final rulebook.
+This manual describes the approved V1 rules in player-facing language. Linked
+decision documents provide implementation and acceptance detail. A behavior not
+included in this rulebook or those linked decisions is not a V1 delivery
+requirement.
 
 ## 1. Game Overview
 
@@ -78,25 +78,12 @@ development costs, rent, card values, and Start rewards scale from the selected
 tier's spendable balance. The raw `50 EVA` values printed in this manual are
 reference values; the player UI displays the scaled values for the room.
 
-> **Decision required — buy-in scaling**
->
-> Ratify or revise the implemented scaling of prices, rent, development, card
-> values, and Start rewards from the room economy profile. Jackpot payout and
-> final-prize settlement remain separate unresolved rules.
->
-> The internal [buy-in scaling proposal](buy-in-scaling-proposal.md) adapts the
-> raw proportions to the approved `0.1`, `0.5`, and `1 EVA` ticket tiers. It
-> defines the implemented `80%` player / `10%` jackpot / `10%` bank allocation,
-> fixed-point scaled gameplay values, finite-bank rewards, and bank-payment
-> distribution. Those behaviors are live for testing but still require formal
-> rules signoff. Recurring jackpot rounds and final-prize settlement are not
-> implemented.
-
-> **Decision required — admission payment**
->
-> The current V1 path uses blockchain ticket payment and server-verified wallet
-> admission. Decide separately whether client prepaid credits must also be
-> supported. This does not change the board rules.
+The approved [buy-in scaling rule](buy-in-scaling-proposal.md) and
+[V1 economy, admission, and scope signoff](v1-economy-admission-and-scope-signoff.md)
+define the implemented `80%` player / `10%` jackpot / `10%` bank allocation,
+fixed-point gameplay scaling, finite-bank rewards, and bank-payment
+distribution. Blockchain ticket payment with server-verified wallet admission
+is the only paid-entry path in V1; prepaid account credit is not supported.
 
 ## 4. The Board
 
@@ -270,13 +257,9 @@ owner's holdings rather than tied to the special property's board location.
 | Cooling Plant | 10 EVA | Terrain owned by its owner receives +10% rent. |
 
 Equipment commission is credited when a development order is paid.
-
-> **Decision required — purchase accounting**
->
-> The implementation pays Importer commission first, then sends the remaining
-> bank-directed amount through the distribution in section 13. Ratify that
-> ordering and decide who receives the referral allocation when no referral
-> relationship exists.
+Importer commission is a player-to-player payment deducted before the remaining
+development price enters the bank distribution. The referral share settles to
+the configured client-controlled referral-program treasury.
 
 ## 10. Luck and Destiny Cards
 
@@ -366,16 +349,14 @@ payments also use it. Development pays any Importer commission first, and only
 the remainder uses the split. Rent is a direct player-to-player transfer and
 does not use it.
 
-The referral and burn shares are currently authoritative in-match ledgers.
-Concrete referral recipients and external token burning are not yet executed.
-The bank reserve funds positive-card and Start rewards and is intended to
-become the final-prize pool at game end, but that settlement is not implemented.
-
-> **Decision required — bank ledgers**
->
-> Ratify the implemented transaction set, exact micro-EVA split, and
-> Importer-first ordering. Define referral recipients, external burn execution,
-> and final settlement of the remaining bank reserve.
+Each referral, burn, and jackpot share is rounded down to integer micro-EVA; the
+bank reserve receives the indivisible remainder so the complete payment is
+conserved. The referral ledger settles to one configured client-controlled
+referral-program treasury and the burn ledger settles to one configured burn
+address. Both remain outside playable balances and settle idempotently after
+the match. The bank reserve funds positive cards and Start rewards and becomes
+the final-prize pool at game end. See the approved
+[economy and scope signoff](v1-economy-admission-and-scope-signoff.md).
 
 ## 14. Bankruptcy and Elimination
 
@@ -455,8 +436,10 @@ presentation, and idempotency requirements.
 ## 16. Current Operational Limitations
 
 - Jackpot draws and payouts are not implemented.
-- Referral assignment, external burn execution, persisted second/third-place
-  ranking, and final-prize payouts are not implemented.
+- Deterministic remainder allocation for custom-ticket bank payments, referral
+  treasury settlement, and external burn execution are not implemented.
+- Persisted second/third-place ranking and final-prize payouts are not
+  implemented.
 - Automatic emergency liquidation and the approved player-creditor and
   bank-creditor bankruptcy settlements are not yet implemented.
 - Active matches currently live in server memory. A server restart can make an
@@ -473,20 +456,18 @@ Scope**, in the [delivery completion checklist](../delivery/completion-checklist
 - [x] Approve last-player-standing as the objective and reverse bankruptcy
   order as the final ranking.
 - [x] Approve top-three prize percentages and two-player distribution.
-- [ ] Ratify the implemented buy-in scaling and decide whether prepaid-credit
-      admission is also required.
+- [x] Ratify buy-in scaling and blockchain-only paid admission.
 - [x] Approve a single 90-second turn deadline and automatic timeout outcomes.
 - [x] Approve all card values and finite-bank reward behavior.
 - [x] Approve one-skipped-turn Jail behavior.
 - [x] Approve jackpot funding, draw, payout, and leftover-fund behavior.
-- [ ] Ratify purchase allocation, exact splitting, and commission ordering;
-      define referral recipients and external burn execution.
+- [x] Ratify purchase allocation, deterministic splitting, commission ordering,
+      referral treasury, and external burn destination.
 - [x] Approve automatic emergency liquidation and bankruptcy transfers,
       including delivered and pending development.
 - [x] Exclude persistent mortgages from V1.
-- [ ] Mark every remaining requested feature as V1 or deferred.
-- [ ] Record the approved rulebook revision and meeting date.
+- [x] Make this rulebook and its linked decisions the complete V1 scope boundary.
+- [x] Record the approved rulebook date as 2026-11-30.
 
-When all boxes are checked, this document can be relabeled from draft to the
-approved Evanopolis V1 rulebook and used during the full-match acceptance
-session.
+This rulebook is the approved Evanopolis V1 baseline for implementation and the
+full-match acceptance session.

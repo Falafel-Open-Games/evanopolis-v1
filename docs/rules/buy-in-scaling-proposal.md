@@ -1,10 +1,11 @@
-# Buy-In Scaling Proposal
+# V1 Buy-In Scaling and Bank Accounting
 
-Status: **implemented baseline awaiting client rules signoff**  
+Status: **approved V1 rule; implementation gaps identified separately**  
 Date: 2026-09-24
 Implementation audit: **2026-09-25**  
+Rules signoff: **2026-11-30**  
 
-## Decision to Record
+## Approved Decision
 
 The client has approved three room ticket values:
 
@@ -12,7 +13,7 @@ The client has approved three room ticket values:
 - `0.5 EVA`
 - `1 EVA`
 
-This proposal treats the room ticket as the player's total contribution to the
+The V1 rule treats the room ticket as the player's total contribution to the
 match. The ticket is divided before play into:
 
 - the player's spendable starting balance;
@@ -22,14 +23,13 @@ match. The ticket is divided before play into:
 The player's starting balance is therefore intentionally lower than the ticket
 price.
 
-The playable build currently uses the following allocation for review:
+V1 uses the following allocation:
 
 - `80%` player starting balance;
 - `10%` initial jackpot contribution; and
 - `10%` initial bank-reserve contribution.
 
-These percentages are implemented for testing, but they are not yet a formally
-approved rule.
+These percentages are approved.
 
 The raw rules define a base economy with a `50 EVA` starting balance and this
 scaling formula:
@@ -37,8 +37,8 @@ scaling formula:
 `scaled value = raw 50-EVA value × (room ticket / 50 EVA)`
 
 The implementation preserves the raw gameplay proportions while treating the
-approved `0.5 EVA` ticket as the normal/default tier. Under the implemented
-allocation awaiting signoff, that ticket gives the player a `0.4 EVA` starting
+approved `0.5 EVA` ticket as the normal/default tier. Under the approved
+allocation, that ticket gives the player a `0.4 EVA` starting
 balance. Prices and rewards are scaled from that spendable balance, not from
 the full ticket, so their relationship to the player's initial funds remains
 equivalent to the raw `50 EVA` economy.
@@ -187,7 +187,7 @@ The same multiplier should apply to monetary values added later, including:
 
 Amounts already defined as a percentage of a transaction or funded pool do not
 need a second scaling step. Examples include Importer commission and the
-proposed referral/burn/jackpot/bank-reserve distribution.
+approved referral/burn/jackpot/bank-reserve distribution.
 
 ## Money Transferred to the Bank
 
@@ -209,6 +209,14 @@ defines another recipient.
 The distribution runs exactly once on the gross bank-directed amount. The
 amounts assigned to referrals, burn, jackpot, or bank reserve are destinations,
 not new bank transfers, and are not recursively split again.
+
+Referral, burn, and jackpot shares round down to integer micro-EVA. The bank
+reserve receives the complete indivisible remainder:
+
+`bank reserve = gross - referral - burn - jackpot`
+
+The four destinations therefore conserve the exact gross amount for presets
+and custom tickets without floating-point arithmetic.
 
 For example, a `0.04 EVA` bank-directed payment is distributed as:
 
@@ -252,12 +260,13 @@ the final prize only when gameplay ends. This preserves the raw specification's
 principle that the bank does not keep money after the match.
 
 Referral and burn allocations do not return to the bank reserve or final-prize
-pool. The exact referral recipients and the external accounting meaning of
-burn remain part of the broader economy signoff.
+pool. Referral settles to the configured client-controlled referral-program
+treasury and burn settles to the configured burn address under the approved
+[economy and scope signoff](v1-economy-admission-and-scope-signoff.md).
 
 ## Finite Bank and Reward Exhaustion
 
-For internal review, this proposal uses one shared finite bank reserve rather
+V1 uses one shared finite bank reserve rather
 than dynamically changing card values or creating EVA during play.
 
 Positive card rewards and Start rewards have fixed nominal values determined
@@ -279,12 +288,12 @@ less than the initial bank reserve. The positive deck rotates, players may pass
 on all purchases, and players can cross Start repeatedly, so fixed rewards
 otherwise create an unbounded liability.
 
-The initial bank reserve is funded by the proposed `10%` contribution from
+The initial bank reserve is funded by the approved `10%` contribution from
 every admitted ticket. During play, every approved bank-directed transfer
 replenishes it with the `50%` bank-reserve share defined above.
 
-This section is the selected internal proposal and still requires client
-approval as part of the card-economy and bank-reserve signoff.
+This finite-bank behavior is approved as part of the card-economy and
+bank-reserve rule.
 
 ## Numeric Representation
 
@@ -337,9 +346,8 @@ explicit legacy integer-buy-in path for isolated rule testing; it is not the
 player-facing room flow.
 
 Existing saved or active matches must retain the economy under which they were
-created. Because active matches are currently in memory, the simplest rollout
-is to deploy the new economy with no old active matches or to version the
-ruleset if old and new matches must coexist.
+created. V1 is a clean beta rollout and does not preserve active matches created
+under an older economy.
 
 ## Implementation and Remaining Acceptance Criteria
 
@@ -354,8 +362,8 @@ ruleset if old and new matches must coexist.
   when necessary, and never make the reserve negative.
 - [x] A reward drawn with an empty bank resolves with a zero payout and clear
   player-facing feedback.
-- [x] Every bank-directed gameplay payment is split once into `30%` referrals,
-  `10%` burn, `10%` jackpot, and `50%` bank reserve.
+- [ ] Every bank-directed gameplay payment uses the approved deterministic
+  floor-and-remainder split, including custom tickets after Importer commission.
 - [ ] At game end, the complete remaining bank reserve becomes the final-prize
   pool; the bank retains nothing.
 - [ ] A winning raffle transfers the complete jackpot balance to the winner's
@@ -366,27 +374,12 @@ ruleset if old and new matches must coexist.
 - [x] Godot shows small values clearly and consistently.
 - [ ] Tests cover representative purchases, full development, rent, bonuses,
   Start rewards, commissions, bankruptcy transfers, and reconnects in all
-  three tiers.
+  three tiers and representative custom tickets.
 
-## Review Questions
+## Approved Scope
 
-1. Approve or revise the proposed `80%` player / `10%` jackpot / `10%` bank
-   allocation.
-2. Should the `0.5 EVA` tier be the default for both paid and free play?
-3. Should every game-economy amount scale, as proposed, or should any reward or
-   price remain fixed across tiers?
-4. Confirm that positive cards and Start rewards use one shared bank reserve,
-   including partial and zero payouts when it is exhausted.
-5. Should the UI dynamically show the required precision rather than enforcing
-   a fixed number of decimal places?
-6. Should the protocol use 18-decimal token atomic units end to end, or a
-   smaller integer game unit with an explicitly documented precision?
-7. Is a clean rollout with no legacy active matches acceptable, or must a
-   versioned ruleset support old 50-EVA matches?
-8. Do the tier labels `Cheap`, `Average`, and `Deluxe` remain final player-facing
-   names, or should the product use neutral names based on the ticket amount?
-
-The implemented baseline may change after review. Jackpot raffles,
-final-prize settlement, concrete referral recipients, external burn execution,
-and unresolved insolvency behavior must not be inferred from this proposal;
-they remain separate approval and implementation slices.
+The `80 / 10 / 10` ticket allocation, Average default for free play, complete
+monetary scaling, dynamic display precision, integer micro-EVA protocol,
+three preset labels, custom ticket range, and clean beta rollout are approved.
+Jackpot, final prizes, insolvency, referral destination, and burn execution are
+defined by their linked approved V1 decision documents.

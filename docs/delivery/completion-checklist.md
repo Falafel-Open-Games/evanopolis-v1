@@ -1,6 +1,6 @@
 # Evanopolis V1 Delivery Completion Checklist
 
-Status: draft for joint agreement.
+Status: approved delivery checklist.
 
 The immediate technical handoff work is organized in the
 [September 22–25 handoff plan](2026-09-22-to-25-handoff-plan.md).
@@ -11,12 +11,11 @@ progress and acceptance are visible to everyone.
 
 ## 1. Agree the V1 Rules and Scope
 
-- [ ] Hold one rules signoff session and record the final decisions for the
-  jackpot, final prize distribution, turn timer, card values and bank reserve,
-  automatic liquidation and insolvency, and any remaining special property
-  behavior.
+- [x] Record the final V1 decisions for jackpot, final prizes, timer, cards,
+  finite bank, automatic liquidation, insolvency, and special properties.
 - [x] Use the blockchain flow as the only production ticket payment path.
-- [ ] Mark every other requested idea as included in V1 or deferred after V1.
+- [x] Make the approved rulebook and linked decisions the complete V1 scope
+  boundary.
 
 Evidence: one approved rules and scope document with no unanswered item that
 blocks gameplay or admission.

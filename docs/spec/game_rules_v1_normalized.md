@@ -159,10 +159,9 @@ Level meanings:
 Important inferred invariant:
 - machine lots require the container to exist first
 
-Open question:
-- The raw draft says a terrain can have a container and `1 to 4` lots, but does
-  not explicitly state whether players may buy multiple lots in one action or
-  only one increment at a time.
+Approved V1 decision:
+- each order buys exactly one next development level
+- the container is ordered first, followed by one machine lot per order
 
 ## 6. Invested Value Per Terrain
 
@@ -208,10 +207,9 @@ If a player owns all 4 terrain tiles in a city and all 4 are level 5:
 
 This multiplier applies before global and local bonus multipliers.
 
-Open question:
-- The draft only defines the monopoly bonus for full level-5 ownership. It does
-  not define whether owning all 4 tiles without full development provides any
-  lesser bonus. Current normalized assumption: no bonus unless all 4 are level 5.
+Approved V1 decision:
+- there is no lesser ownership-only bonus; doubling requires all four terrain
+  tiles at level 5
 
 ## 9. Special Properties
 
@@ -298,18 +296,12 @@ Provisional V1 implementation:
 3. apply `final_rent = base_rent * owner_bonus_multiplier * monopoly_multiplier`
 4. round final rent to one decimal place
 
-Open questions:
-- Does `Subestacion 1 + Subestacion 2` mean total global multiplier is `1.30x`
-  and replaces the individual bonuses, or do both individual bonuses still stack
-  separately?
-- If a city contains both `Taller Propio` and `Cooling Plant`, is the intended
-  local multiplier `1.1 * 1.1 = 1.21x`?
-- Are special property bonuses active immediately on purchase?
-- Client approval needed: should Taller Propio and Cooling Plant remain
-  city-local as written in the raw draft, or use the provisional broad owner
-  bonus documented in section 9?
-- Client approval needed: should terrain development become locked behind
-  Importadora ownership in a future version?
+Approved V1 decision:
+- both Substations produce `+30%` total rather than two separate bonuses
+- Workshop and Cooling Plant each add `+10%` to all terrain owned by their owner
+- bonuses become active immediately on purchase and combine in the implemented
+  owner bonus bucket
+- development is not gated by Importer ownership
 
 ## 11. Equipment Purchase Gating
 
@@ -324,12 +316,11 @@ Provisional V1 implementation:
 - development ordering is not gated by Importadora ownership
 - Importadoras affect equipment purchases through commission payments only
 
-Open questions:
-- Can any player buy equipment once Importadora 1 exists in the match, or only
-  the importadora owner?
-- At what point in the turn can equipment purchases happen?
-- Can a player buy equipment remotely for any owned tile, or only from specific
-  board positions?
+Approved V1 decision:
+- any player may order development for any terrain they own after rolling and
+  resolving mandatory rent or card obligations
+- orders are remote portfolio actions and do not require an Importer or a
+  specific board position
 
 ## 12. Turn Flow
 
@@ -345,11 +336,9 @@ Each turn currently normalizes to:
 8. if the landing space is `Salida`, apply exact-landing bonus
 9. end turn
 
-Open questions:
-- The draft does not define doubles behavior.
-- The draft does not define extra turns from doubles.
-- The draft does not define whether card effects can trigger additional movement
-  or additional purchases within the same turn.
+Approved V1 decision:
+- doubles have no extra effect and do not grant another turn
+- current card effects do not trigger additional movement or purchase windows
 
 ## 13. Salida Rules
 
@@ -414,34 +403,22 @@ Required missing definitions:
 Base room buy-in:
 - default `50 EVA` per player
 
-Current implementation status:
-- the first successful `join_match` may set an integer `room_buy_in_eva`
-  between `1` and `1000`
-- if omitted, the room buy-in defaults to `50 EVA`
-- each player starts with the room buy-in as their EVA balance
-- existing matches reject joins that request a different room buy-in
+Approved V1 room economy:
+- paid rooms use Cheap (`0.1 EVA`), Average (`0.5 EVA`), Deluxe (`1 EVA`), or a
+  custom ticket from `0.01` through `1000 EVA` with at most two decimals
+- each ticket allocates `80%` player balance, `10%` initial jackpot, and `10%`
+  initial bank reserve
+- free play uses the Average gameplay economy without moving tokens
+- room metadata is authoritative and mismatched joins are rejected
 
 Raw scaling formula:
 - `new_value = base_value * (room_buy_in / 50)`
 
-Current scaling assumption:
-- only starting player balances use the room buy-in
-- terrain prices, special property prices, equipment prices, rent, rewards,
-  jackpot values, and final prizes still use the base `50 EVA` economy
-
-Open question:
-- The raw draft does not define which non-balance values are scaled by buy-in.
-
-Candidate scalable values:
-- terrain prices
-- special property prices
-- equipment prices
-- rent values
-- pass-through `Salida` rewards
-- jackpot contributions
-- final prize pool values
-
-This must be signed off explicitly before implementation.
+Approved V1 scaling:
+- every fixed gameplay EVA value scales from the player's allocated starting
+  balance relative to the raw `50 EVA` economy
+- percentages and non-monetary quantities do not scale
+- all authoritative calculations use integer micro-EVA
 
 ## 17. Bank Inventory Value
 
@@ -462,8 +439,9 @@ The primary economic rule is:
 - the bank does not retain money from purchases
 
 Current implementation status:
-- terrain purchases debit the buyer's EVA balance immediately
-- bank-side distribution buckets are not implemented yet
+- bank-side referral, burn, jackpot, and reserve ledgers are authoritative match
+  state
+- external referral and burn settlement remains to be implemented
 
 Any purchase made from the bank is split as follows:
 - `10%` to jackpot
@@ -477,13 +455,12 @@ Example for an `8 EVA` purchase:
 - burn: `0.8 EVA`
 - final prize pool: `4 EVA`
 
-Open questions:
-- Who receives the referrals allocation if no referral relationship exists?
-- Is the referrals amount distributed to one referrer, multiple referrers, or a
-  predefined tree?
-- What exact accounting object holds burned value?
-- Are purchase commissions to Importadora owners taken before or after this bank
-  split?
+Approved V1 decision:
+- Importer commission is paid before the remaining bank-directed amount is split
+- referral settles to one configured client-controlled referral-program treasury
+- burn settles to one configured burn address
+- referral, burn, and jackpot shares round down to integer micro-EVA; bank
+  reserve receives the remainder so the gross amount is conserved
 
 ## 19. Rent Transfers
 
@@ -557,40 +534,20 @@ Current implementation status:
 - second- and third-place rankings are not yet stored as match state
 - final-prize payouts are not implemented
 
-## 21. Mandatory Open Questions Before Implementation
+## 21. V1 Rules Signoff
 
-These are blocking questions that must be resolved before authoritative rules can
-be implemented safely:
+The blocking rule questions in the original normalized draft are resolved by
+the approved V1 rulebook and its linked decision documents.
 
-1. What exactly do `Suerte` and `Destino` cards do?
-2. What exactly does `Carcel` do?
-3. What values scale with room buy-in?
-4. When can players buy terrain upgrades and special properties?
-5. Who can buy equipment once importadora exists?
-6. How are importadora commissions accounted relative to bank purchase splits?
-7. Are special-property bonuses active immediately and always-on?
+## 22. Implementation Guidance
 
-## 22. Safe Implementation Guidance
-
-Before the blocking questions are answered, only these areas are safe to start:
-- repo structure
-- server-authoritative turn/state architecture
-- board data structures
-- property/city/special-property static definitions
-- wallet/auth/wrapper integration boundaries
-- generic RPC/session transport
-- deploy/runbook baseline
-
-Rules that should not be implemented yet as final behavior:
-- card systems
-- jail behavior
-- buy-in scaling
-- special-property edge interactions
+The approved rulebook is the implementation authority. Historical raw-spec
+gaps and superseded provisional behavior do not reopen V1 scope decisions.
 
 ## 23. Normalized Assumption Policy
 
-If the team chooses to prototype before all answers exist, every unresolved rule
-must be tagged in code and docs as one of:
+Any future unresolved rule introduced by an explicit rulebook revision must be
+tagged in code and docs as one of:
 - `CLIENT_DECISION_REQUIRED`
 - `TEMPORARY_V1_ASSUMPTION`
 - `NOT_IMPLEMENTED`
