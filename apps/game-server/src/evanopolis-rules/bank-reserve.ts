@@ -21,10 +21,13 @@ export function distributeBankPayment(gross_amount_micro: number): BankPaymentDi
   if (!Number.isSafeInteger(gross_amount_micro) || gross_amount_micro < 0) {
     throw new Error(`Invalid bank payment: ${gross_amount_micro}`);
   }
-  const referral_amount_micro = exactShare(gross_amount_micro, 3);
-  const burn_amount_micro = exactShare(gross_amount_micro, 1);
-  const jackpot_amount_micro = exactShare(gross_amount_micro, 1);
-  const bank_reserve_amount_micro = exactShare(gross_amount_micro, 5);
+  const referral_amount_micro = floorTenths(gross_amount_micro, 3);
+  const burn_amount_micro = floorTenths(gross_amount_micro, 1);
+  const jackpot_amount_micro = floorTenths(gross_amount_micro, 1);
+  const bank_reserve_amount_micro = gross_amount_micro
+    - referral_amount_micro
+    - burn_amount_micro
+    - jackpot_amount_micro;
   return {
     gross_amount_micro,
     referral_amount_micro,
@@ -60,10 +63,8 @@ export function payRewardFromBank(
   };
 }
 
-function exactShare(gross_amount_micro: number, numerator: number): number {
-  const scaled_amount = gross_amount_micro * numerator;
-  if (!Number.isSafeInteger(scaled_amount) || scaled_amount % 10 !== 0) {
-    throw new Error(`Bank payment cannot be split exactly: ${gross_amount_micro}`);
-  }
-  return scaled_amount / 10;
+function floorTenths(gross_amount_micro: number, numerator: number): number {
+  const whole_tens = Math.floor(gross_amount_micro / 10);
+  const remaining_units = gross_amount_micro % 10;
+  return whole_tens * numerator + Math.floor(remaining_units * numerator / 10);
 }
