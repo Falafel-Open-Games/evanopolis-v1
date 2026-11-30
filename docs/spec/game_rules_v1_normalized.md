@@ -361,9 +361,11 @@ When a player lands exactly on `Salida`:
 - gain `1 EVA` additional
 - total reward for exact landing after passing logic: `3 EVA`
 
-Open question:
-- The raw draft references jackpot spins, but jackpot mechanics themselves are
-  not defined.
+The approved V1 jackpot uses one automatic six-segment draw with a `1/6` chance
+to win the complete funded pool. A loss preserves the pool, later contributions
+reopen it after a win, and an unawarded balance at game end transfers to the
+winner. See
+[`docs/rules/jackpot-v1-decision.md`](../rules/jackpot-v1-decision.md).
 
 ## 14. Suerte and Destino
 
@@ -499,24 +501,37 @@ Current implementation status:
 - if that elimination leaves only one active player, the match ends immediately
   and the last active player is the winner
 
-### 19.1 Insufficient Rent Game Over
+The immediate-elimination path above describes the playable build before the
+approved automatic-liquidation rule is implemented.
+
+### 19.1 Automatic Liquidation and Insolvency
 
 Source addendum:
 > "si debe ser game over y las propiedades que tenga y dinero que tenga va para el jugador dueño del terreno" -- Icarus from Telegram at 4:55 PM BRT of August 19, 2026
 
 V1 rule:
-- if a player cannot pay mandatory rent in full, that player reaches game over
-- the eliminated player's remaining EVA balance transfers to the owner of the
-  terrain that caused the unpaid rent
-- the eliminated player's properties transfer to that same owner
-- no mortgage, debt, partial-payment, or liquidation flow is used in V1
+- if a player cannot pay a mandatory obligation from their balance, the server
+  first calculates whether automatic asset liquidation can fund it in full
+- if liquidation can fund it, pending development orders, delivered machine
+  lots, containers, terrain, and special properties are liquidated in the
+  approved deterministic order only until the payment becomes affordable
+- delivered assets return 50% of purchase price; undelivered paid orders return
+  their full recorded price
+- if total liquidation value is insufficient, no intermediate liquidation is
+  performed and the player reaches game over
+- for player-owned debt, remaining EVA, properties, delivered development, and
+  pending orders transfer to the creditor
+- for bank debt, remaining EVA returns to bank settlement, properties return to
+  the bank, delivered development is removed, and pending orders are cancelled
+- no player-selected mortgage, loan, persistent debt, voluntary sale, or partial
+  payment is used in V1
 - future turns skip eliminated players
 - when only one active player remains after an elimination, the match ends
   immediately
 
-Open questions:
-- Should transferred terrain keep its development state, or should properties
-  reset to undeveloped when transferred?
+The complete ordering, dependency, tie-breaking, creditor, and acceptance rules
+are defined in
+[`docs/rules/v1-insolvency-and-asset-liquidation.md`](../rules/v1-insolvency-and-asset-liquidation.md).
 
 ## 20. Match Objective and Endgame
 
@@ -532,9 +547,10 @@ Agreed V1 objective and endgame:
   finishes second, and the previous eliminated player finishes third
 - the top 3 receive prizes from the final prize pool
 
-Required missing definitions:
-- how prize pool is split among top 3
-- how the prize pool is distributed in a two-player match
+The approved V1 completion rule defines `50% / 30% / 20%` for matches with
+three or more players, `60% / 40%` for two-player matches, exact micro-EVA
+rounding, persistent elimination order, and idempotent final settlement. See
+[`docs/rules/v1-final-ranking-and-prize-settlement.md`](../rules/v1-final-ranking-and-prize-settlement.md).
 
 Current implementation status:
 - the winner and last-player-standing end are implemented
@@ -548,15 +564,11 @@ be implemented safely:
 
 1. What exactly do `Suerte` and `Destino` cards do?
 2. What exactly does `Carcel` do?
-3. How is the final prize pool divided among the top 3, including a two-player
-   match?
-4. What values scale with room buy-in?
-5. When can players buy terrain upgrades and special properties?
-6. Who can buy equipment once importadora exists?
-7. How are importadora commissions accounted relative to bank purchase splits?
-8. How does debt and bankruptcy work?
-9. What is the full jackpot mechanic?
-10. Are special-property bonuses active immediately and always-on?
+3. What values scale with room buy-in?
+4. When can players buy terrain upgrades and special properties?
+5. Who can buy equipment once importadora exists?
+6. How are importadora commissions accounted relative to bank purchase splits?
+7. Are special-property bonuses active immediately and always-on?
 
 ## 22. Safe Implementation Guidance
 
@@ -572,9 +584,6 @@ Before the blocking questions are answered, only these areas are safe to start:
 Rules that should not be implemented yet as final behavior:
 - card systems
 - jail behavior
-- jackpot flow
-- final-prize distribution
-- bankruptcy resolution
 - buy-in scaling
 - special-property edge interactions
 

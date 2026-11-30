@@ -27,10 +27,11 @@ reverse bankruptcy order: the last eliminated player finishes second, the
 previous eliminated player finishes third, and so on. The top three positions
 receive shares of the final prize pool.
 
-> **Decision required — prize distribution**
->
-> Agree how the final prize pool is divided among first, second, and third, and
-> how unused positions are handled in a two-player match.
+The approved
+[V1 final ranking and prize settlement rule](v1-final-ranking-and-prize-settlement.md)
+divides the final prize fund `50% / 30% / 20%` in matches with three or more
+players and `60% / 40%` in two-player matches. Allocation uses exact integer
+micro-EVA and produces one durable, idempotent settlement.
 
 ## 2. Game Concepts and Components
 
@@ -45,10 +46,10 @@ receive shares of the final prize pool.
   economic events.
 - **Bank:** the game economy that sells properties and equipment and settles
   card rewards or charges.
-- **Final prize pool:** a match fund shared by the top three finishers. Its
-  two-player distribution still requires approval.
-- **Jackpot:** a match-funded prize with a draw when a player passes or lands
-  on Start. Its detailed rules are still awaiting approval.
+- **Final prize pool:** the complete bank reserve remaining at game end, shared
+  `50% / 30% / 20%` by the Top 3 or `60% / 40%` in a two-player match.
+- **Jackpot:** a progressive match-funded pool with one automatic `1/6` draw
+  when a player passes or lands on Start.
 
 ## 3. Setup
 
@@ -146,8 +147,7 @@ delivered first. The player then completes these steps:
 
 Development can also be ordered during another player's turn. An active player
 may order before rolling, but cannot order during their own post-roll
-resolution. The current game has no special rule for doubles and no extra turn
-for rolling doubles.
+resolution.
 
 > **Approved V1 rule — 90-second turn timer**
 >
@@ -284,52 +284,52 @@ Luck contains 17 positive events and Destiny contains 17 negative events. The
 texts come from the client-supplied card list and are translated into English,
 Spanish, and Brazilian Portuguese.
 
-Current V1 behavior:
+Approved V1 behavior:
 
 - Each deck is separate and its order is determined by the match seed.
 - A drawn card moves to the bottom of its deck, so decks rotate.
 - Cards resolve immediately after the player acknowledges the card panel.
 - All current effects add or subtract EVA.
-- Current raw card amounts are provisional values from 1 to 3 EVA and scale
-  with the room economy profile.
+- The displayed raw card amounts from 1 to 3 EVA are the approved V1 values and
+  scale with the room economy profile.
 - Cards are never held in a player's hand.
-- There are no movement, property, jail-release, or player-to-player cards.
+- Positive cards pay the lesser of their nominal value and the available bank
+  reserve. A reward may therefore be paid in full, partially, or as zero, and
+  the reserve never becomes negative.
+- Negative cards require full payment. Their payments follow the bank
+  distribution in section 13.
+- If a player cannot pay a negative card from their current balance, automatic
+  liquidation runs before insolvency can eliminate the player.
+- When the turn deadline expires, an affordable card resolves automatically;
+  a negative card that requires liquidation or bankruptcy follows the same
+  server-authoritative resolution.
 
-If a player cannot pay a negative card in full, the player accepts game over.
-Their remaining EVA is removed from play. Their properties currently remain
-assigned to the eliminated player because a bank-creditor transfer rule has not
-been approved.
+Settlement of an eliminated player's assets is part of the bankruptcy rule in
+section 14 rather than the card rule.
 
-> **Decision required — card economy**
->
-> Approve every card value and ratify the implemented finite-bank rule. Positive
-> cards pay `min(nominal reward, available bank reserve)`, so they may pay fully,
-> partially, or zero without making the reserve negative. Bank-directed
-> payments replenish the reserve as described in section 13.
-
-> **Decision required — unaffordable card transfer**
->
-> Confirm what happens to the eliminated player's remaining balance,
-> properties, and pending development orders when a bank card charge cannot be
-> paid. The current behavior leaves properties assigned to the eliminated
-> player and has no creditor.
+The V1 card values and finite-bank behavior were approved on 2026-11-30. The
+negative-card timeout path was also validated on the official AWS deployment.
+See the [card acceptance record](../delivery/2026-11-30-card-acceptance.md).
 
 ## 11. Jail
 
-Current V1 behavior:
+Approved V1 behavior:
 
 1. Landing on Jail marks the player as jailed.
 2. The landing turn ends normally after Jail is resolved.
 3. On that player's next turn, they cannot roll.
 4. They serve the sentence, are released, and the turn advances.
+5. On their following turn, they can roll normally again.
 
-There is no fine, doubles-based release, jail-release card, or additional
-movement into Jail in the current rules.
+The authoritative turn deadline continues to run during both Jail steps. If it
+expires on the landing turn, the server accepts the Jail state and advances the
+turn. If it expires on the sentence turn, the server serves the sentence,
+releases the player, and advances the turn. Disconnecting or reconnecting does
+not remove or restart the sentence.
 
-> **Decision required — approve Jail**
->
-> Confirm this one-skipped-turn behavior as final or provide the replacement
-> rules, including every way to enter and leave Jail.
+This behavior was approved for V1 and validated through both timeout steps on
+the official AWS deployment on 2026-11-30. See the
+[Jail acceptance record](../delivery/2026-11-30-jail-acceptance.md).
 
 ## 12. Start and Jackpot
 
@@ -342,15 +342,14 @@ Each pass or exact landing also earns one jackpot draw. The client has agreed
 that the jackpot prize comes from the match buy-ins and that the draw occurs
 inside the game with a roulette or comparable visual presentation.
 
-The playable build records the earned draw but does not yet run or pay a
-jackpot.
+The approved [V1 jackpot rule](jackpot-v1-decision.md) uses a six-segment
+roulette with one winning segment. A win transfers the complete current jackpot
+to the active player's spendable balance; a loss preserves it. Later
+contributions reopen the pool after a win, and an unawarded balance at game end
+transfers to the winner separately from the final prize fund.
 
-> **Decision required — jackpot**
->
-> Define the buy-in amount reserved for the jackpot, prize values or payout
-> table, odds, whether every draw pays, whether the jackpot changes after a win,
-> what happens to unused jackpot funds, and how jackpot funds remain separate
-> from the card reserve and final prize pool.
+The playable build records the earned draw but does not yet resolve, present,
+or pay the approved jackpot.
 
 ## 13. Purchases and Bank Distribution
 
@@ -380,36 +379,58 @@ become the final-prize pool at game end, but that settlement is not implemented.
 
 ## 14. Bankruptcy and Elimination
 
-### Unaffordable rent
+### Automatic emergency liquidation
 
-If a player cannot pay mandatory rent in full:
+When a player cannot pay a mandatory obligation from their current balance, the
+server first determines whether the balance plus the liquidation value of all
+eligible assets can pay it in full.
 
-1. The player accepts game over.
-2. Their remaining EVA, owned terrain, and owned special properties transfer to
-   the terrain owner who is owed the rent.
-3. The unpaid rent itself is not partially paid as a separate step.
-4. The eliminated player is skipped in all future turns.
-5. Play advances to the next active player.
+If the player is solvent after liquidation, the server automatically raises
+only as much EVA as the deterministic liquidation order requires:
 
-The current playable build has no mortgages, forced sales, loans, or voluntary
-liquidation.
+1. Cancel paid development orders that have not been delivered, refunding their
+   full recorded price.
+2. Remove delivered machine lots one level at a time for 50% of their price.
+3. Remove containers with no remaining machine lots for 50% of their price.
+4. Return undeveloped terrain to the bank for 50% of its price, cheapest first.
+5. Return special properties to the bank for 50% of their price, cheapest
+   first.
 
-> **Decision required — mortgage rule**
->
-> Define whether mortgages are part of V1. If they are, specify which assets
-> qualify, mortgage value, when a player may mortgage or repay, repayment cost,
-> whether mortgaged terrain collects rent or receives development, whether it
-> can be transferred, and how a mortgage resolves at bankruptcy or match end.
+Dependencies are always removed in reverse order: a container cannot be
+liquidated before its machine lots, and a terrain cannot be liquidated before
+its development and pending orders. Board order resolves equal-value ties. The
+server stops immediately when the full payment becomes affordable. It pays the
+obligation normally, leaves any excess EVA with the player, and the player
+remains active.
 
-> **Decision required — transferred development**
->
-> Confirm whether transferred terrain keeps its delivered development and what
-> happens to development orders awaiting delivery.
+V1 has no player-selected mortgages, loans, persistent debt, or voluntary asset
+sales. Liquidation requires no player choice and resolves identically when a
+turn expires.
 
-### Unaffordable card charge
+### Insolvency and asset transfer
 
-An unaffordable negative card also eliminates its player, but the bank is the
-creditor. See the unresolved transfer decision in section 10.
+If the player's balance plus all eligible liquidation value is still
+insufficient, the server does not liquidate any assets before game over.
+
+For rent or another obligation owed to a player, the remaining balance,
+terrain, delivered development, special properties, and pending development
+orders transfer to that creditor. Delivered development keeps its level and
+pending orders keep their sequence. The unpaid amount is recorded as the cause
+of elimination but is not separately or partially charged after the transfer.
+
+For a negative card or another obligation owed to the bank, the remaining EVA
+returns to the bank settlement, terrain and special properties return to the
+bank and become purchasable, delivered development is removed, and pending
+orders are cancelled without refund.
+
+The eliminated player is skipped in all future turns and play advances to the
+next active player. The full authoritative rule and implementation acceptance
+cases are recorded in the
+[V1 insolvency and automatic asset liquidation plan](v1-insolvency-and-asset-liquidation.md).
+
+This rule was approved on 2026-11-30 but is not yet implemented. The current
+playable build still applies immediate game over when mandatory rent or a
+negative card exceeds the player's balance.
 
 ## 15. Game End
 
@@ -424,17 +445,20 @@ The ranking is assigned in reverse bankruptcy order. In a four-player match:
 3. The last eliminated player finishes second.
 4. The remaining active player finishes first.
 
-The top three receive shares of the final prize pool. The payout percentages
-and treatment of an unused third-place share in a two-player match remain
-undefined; see the prize-distribution decision in section 1.
+The complete remaining bank reserve becomes the final prize fund. Matches with
+three or more players award `50% / 30% / 20%` to first, second, and third.
+Two-player matches award `60% / 40%`. First place receives any indivisible
+micro-EVA remainder, so the complete fund is always allocated and the bank
+retains nothing. See the approved settlement rule in section 1 for persistence,
+presentation, and idempotency requirements.
 
 ## 16. Current Operational Limitations
 
 - Jackpot draws and payouts are not implemented.
 - Referral assignment, external burn execution, persisted second/third-place
   ranking, and final-prize payouts are not implemented.
-- Unaffordable negative-card settlement still lacks an approved creditor and
-  asset-transfer rule.
+- Automatic emergency liquidation and the approved player-creditor and
+  bank-creditor bankruptcy settlements are not yet implemented.
 - Active matches currently live in server memory. A server restart can make an
   active match unavailable unless persistence or recovery is added.
 
@@ -448,19 +472,18 @@ Scope**, in the [delivery completion checklist](../delivery/completion-checklist
 
 - [x] Approve last-player-standing as the objective and reverse bankruptcy
   order as the final ranking.
-- [ ] Approve top-three prize percentages and two-player distribution.
+- [x] Approve top-three prize percentages and two-player distribution.
 - [ ] Ratify the implemented buy-in scaling and decide whether prepaid-credit
       admission is also required.
 - [x] Approve a single 90-second turn deadline and automatic timeout outcomes.
-- [ ] Approve all card values, ratify finite-bank rewards, and define
-      unaffordable-card transfer.
-- [ ] Approve Jail behavior.
-- [ ] Approve jackpot funding, draw, payout, and leftover-fund behavior.
+- [x] Approve all card values and finite-bank reward behavior.
+- [x] Approve one-skipped-turn Jail behavior.
+- [x] Approve jackpot funding, draw, payout, and leftover-fund behavior.
 - [ ] Ratify purchase allocation, exact splitting, and commission ordering;
       define referral recipients and external burn execution.
-- [ ] Approve bankruptcy transfers, including delivered and pending
-  development.
-- [ ] Approve the mortgage rule or explicitly defer mortgages beyond V1.
+- [x] Approve automatic emergency liquidation and bankruptcy transfers,
+      including delivered and pending development.
+- [x] Exclude persistent mortgages from V1.
 - [ ] Mark every remaining requested feature as V1 or deferred.
 - [ ] Record the approved rulebook revision and meeting date.
 

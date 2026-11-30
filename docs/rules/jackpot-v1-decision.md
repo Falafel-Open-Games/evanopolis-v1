@@ -1,12 +1,11 @@
 # Evanopolis V1 Jackpot Decision
 
-Status: **proposed unilateral V1 completion rule**  
+Status: **approved V1 rule**  
 Date: **2026-11-30**
 
 This document reconciles the original rules draft, the normalized rules, the
 September 22 client meeting, and the economy already implemented in the game.
-It defines the smallest complete jackpot behavior that can ship in V1 without
-waiting for another client rules meeting.
+It defines the approved V1 jackpot behavior.
 
 The rule is intentionally conservative. It preserves every jackpot requirement
 that was actually supplied or agreed, avoids inventing a prize table, does not
@@ -91,7 +90,8 @@ The V1 roulette has six equal outcomes:
 
 The probability of winning is therefore exactly `1/6` per eligible draw.
 
-This is a V1 completion decision, not a value found in the source documents.
+This is an approved V1 completion decision, not a value found in the source
+documents.
 Six equal outcomes were chosen because they are easy to explain, display,
 test, and verify; they provide a real progressive jackpot without requiring an
 invented multi-prize payout table.
@@ -120,9 +120,9 @@ If the match ends with a positive jackpot balance that was never awarded, the
 remaining jackpot is transferred to the match winner as part of game-end
 settlement.
 
-This is a V1 completion decision, not a rule supplied by the client. It avoids
-orphaning match-funded EVA and keeps jackpot settlement independent from the
-still-separate top-three final-prize distribution decision.
+This is an approved V1 completion decision, not a rule supplied by the client.
+It avoids orphaning match-funded EVA and keeps jackpot settlement independent
+from the separate top-three final-prize distribution rule.
 
 ### Elimination
 
