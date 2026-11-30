@@ -283,34 +283,30 @@ Luck contains 17 positive events and Destiny contains 17 negative events. The
 texts come from the client-supplied card list and are translated into English,
 Spanish, and Brazilian Portuguese.
 
-Current V1 behavior:
+Approved V1 behavior:
 
 - Each deck is separate and its order is determined by the match seed.
 - A drawn card moves to the bottom of its deck, so decks rotate.
 - Cards resolve immediately after the player acknowledges the card panel.
 - All current effects add or subtract EVA.
-- Current raw card amounts are provisional values from 1 to 3 EVA and scale
-  with the room economy profile.
+- The displayed raw card amounts from 1 to 3 EVA are the approved V1 values and
+  scale with the room economy profile.
 - Cards are never held in a player's hand.
+- Positive cards pay the lesser of their nominal value and the available bank
+  reserve. A reward may therefore be paid in full, partially, or as zero, and
+  the reserve never becomes negative.
+- Negative cards require full payment. Their payments follow the bank
+  distribution in section 13.
+- If a player cannot pay a negative card in full, the player accepts game over.
+- When the turn deadline expires, an affordable card resolves automatically;
+  an unaffordable negative card follows the same game-over rule.
 
-If a player cannot pay a negative card in full, the player accepts game over.
-Their remaining EVA is removed from play. Their properties currently remain
-assigned to the eliminated player because a bank-creditor transfer rule has not
-been approved.
+Settlement of an eliminated player's assets is part of the bankruptcy rule in
+section 14 rather than the card rule.
 
-> **Decision required — card economy**
->
-> Approve every card value and ratify the implemented finite-bank rule. Positive
-> cards pay `min(nominal reward, available bank reserve)`, so they may pay fully,
-> partially, or zero without making the reserve negative. Bank-directed
-> payments replenish the reserve as described in section 13.
-
-> **Decision required — unaffordable card transfer**
->
-> Confirm what happens to the eliminated player's remaining balance,
-> properties, and pending development orders when a bank card charge cannot be
-> paid. The current behavior leaves properties assigned to the eliminated
-> player and has no creditor.
+The V1 card values and finite-bank behavior were approved on 2026-11-30. The
+negative-card timeout path was also validated on the official AWS deployment.
+See the [card acceptance record](../delivery/2026-11-30-card-acceptance.md).
 
 ## 11. Jail
 
@@ -453,8 +449,7 @@ Scope**, in the [delivery completion checklist](../delivery/completion-checklist
 - [ ] Ratify the implemented buy-in scaling and decide whether prepaid-credit
       admission is also required.
 - [x] Approve a single 90-second turn deadline and automatic timeout outcomes.
-- [ ] Approve all card values, ratify finite-bank rewards, and define
-      unaffordable-card transfer.
+- [x] Approve all card values and finite-bank reward behavior.
 - [x] Approve one-skipped-turn Jail behavior.
 - [ ] Approve jackpot funding, draw, payout, and leftover-fund behavior.
 - [ ] Ratify purchase allocation, exact splitting, and commission ordering;
