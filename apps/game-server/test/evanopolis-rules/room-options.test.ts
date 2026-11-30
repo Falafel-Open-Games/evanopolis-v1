@@ -24,6 +24,7 @@ async function joinPaidRoom(room: StubRoom): Promise<Awaited<ReturnType<typeof p
         game_id: GameId,
         creator_display_name: "Host",
         created_at: "2026-10-22T12:00:00.000Z",
+        expires_at: "2026-10-23T12:00:00.000Z",
         ...room
       });
     }
@@ -70,7 +71,7 @@ test("paid join builds a custom-ticket economy for a six-seat room", async () =>
   assert.equal(result.player_count, 6);
   assert.equal(result.seat_index, 4);
   assert.deepEqual(result.initial_state_options, {
-    room_buy_in_eva: 2.75,
+    ticket_eva: 2.75,
     entry_fee_tier: "custom",
     ticket_micro: 2_750_000
   });

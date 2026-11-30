@@ -206,30 +206,21 @@ Rationale:
 
 ### Rooms API for explicit match creation
 
-Status: superseded by launch blocker above
+Status: completed
 
-The current free-play protocol lets the first successful `join_match` create a
-match and optionally fix `player_count` to `2`, `3`, or `4` plus
-`room_buy_in_eva`. This is a useful local/staging shortcut for quick test
-matches and public review links.
+Paid matches are created through the Rooms API before clients connect to the
+match WebSocket. The API stores the authoritative player count, ticket tier and
+amount, creator, and expiration metadata consumed by admission and the game
+server.
 
-For the final product flow, introduce a Rooms API before the game-server join
-step. See the launch blocker at the top of this document.
-
-Expected behavior:
-- create rooms explicitly before clients connect to the match WebSocket
-- store match configuration such as player count, ruleset, visibility, and
-  invite metadata
-- let the game server accept joins only for known rooms when that mode is
-  enabled
-- keep the current first-join free-play path available for local tests and
-  simple demos
+Free play remains a separate first-join path for local tests and public review
+links. It accepts a player count from 2 through 6 and always uses the fixed
+finite Average economy; clients cannot override its ticket or economy profile.
 
 Rationale:
 - moves room/lobby responsibilities out of the match transport
 - avoids making the first joining client authoritative over final room config
-- keeps the current demo workflow fast while leaving a clean path to a more
-  production-shaped architecture
+- keeps the local demo workflow fast without weakening the paid-room contract
 
 ### Semantic match events
 

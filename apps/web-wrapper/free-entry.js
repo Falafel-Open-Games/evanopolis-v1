@@ -210,7 +210,6 @@ function enterFreeGame() {
     match_id: activeMatchId,
     client_id: generatedClientId(),
     player_count: normalizedPlayerCount(freePlayerCountSelect.value),
-    entry_fee_tier: "average",
     language: entryLanguage(),
     auto_join: "1",
   });

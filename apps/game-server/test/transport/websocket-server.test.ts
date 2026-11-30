@@ -551,12 +551,12 @@ test("snapshot request privately refreshes a joined client without changing revi
       client_id: "client-b",
       seen_revision: 3
     }));
-    const legacy_snapshot = await waitForMessage(
+    const explicit_snapshot = await waitForMessage(
       client_b.messages,
       "match_snapshot",
       (message) => snapshotRevision(message) === 3
     );
-    assert.equal(snapshotLocalPlayer(legacy_snapshot), "player_2");
+    assert.equal(snapshotLocalPlayer(explicit_snapshot), "player_2");
     client_b.messages.length = 0;
 
     client_b.socket.send(JSON.stringify({
@@ -913,7 +913,7 @@ test("join_match accepts integer-valued JSON number player_count", async () => {
   }
 });
 
-test("join_match can create a match with a custom room buy-in", async () => {
+test("free-play join rejects obsolete economy overrides", async () => {
   const server = createHealthServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -927,21 +927,18 @@ test("join_match can create a match with a custom room buy-in", async () => {
     client.socket.send(
       JSON.stringify({
         type: "join_match",
-        match_id: "small-buy-in",
+        match_id: "fixed-free-economy",
         client_id: "client-a",
         player_count: 2,
-        room_buy_in_eva: 3
+        ticket_eva: 3
       })
     );
-    const definition = await waitForMessage(client.messages, "match_definition", () => true);
-    const snapshot = await waitForMessage(
+    const rejection = await waitForMessage(
       client.messages,
-      "match_snapshot",
-      (message) => snapshotPhase(message) === "waiting_for_players"
+      "command_rejected",
+      (message) => message.reason === "free_play_economy_is_fixed"
     );
-    assert.equal(definitionField(definition, "room_buy_in_eva"), 3);
-    assert.equal(snapshotField(snapshot, "room_buy_in_eva"), 3);
-    assert.equal(snapshotPlayers(snapshot)[0]?.eva_balance, 3);
+    assert.equal(rejection.reason, "free_play_economy_is_fixed");
 
     client.socket.close();
   } finally {
@@ -950,7 +947,7 @@ test("join_match can create a match with a custom room buy-in", async () => {
   }
 });
 
-test("free-play join can select the scaled average economy", async () => {
+test("free-play join uses the finite average economy", async () => {
   const server = createHealthServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -967,8 +964,7 @@ test("free-play join can select the scaled average economy", async () => {
         mode: "free_play",
         match_id: "free-average",
         client_id: "client-a",
-        player_count: 2,
-        entry_fee_tier: "average"
+        player_count: 2
       })
     );
     const definition = await waitForMessage(client.messages, "match_definition", () => true);
@@ -1115,54 +1111,6 @@ test("existing match rejects a different random seed when debug seed override is
   }
 });
 
-test("join_match rejects invalid room buy-in values", async () => {
-  const server = createHealthServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-
-  try {
-    const address = server.address() as AddressInfo;
-    const url = `ws://127.0.0.1:${address.port}/match`;
-    const client = await openClient(url);
-    await waitForMessage(client.messages, "connection_ready", () => true);
-
-    client.socket.send(
-      JSON.stringify({
-        type: "join_match",
-        match_id: "invalid-buy-in",
-        client_id: "client-a",
-        room_buy_in_eva: 0
-      })
-    );
-    const zero_rejection = await waitForMessage(
-      client.messages,
-      "command_rejected",
-      (message) => message.reason === "invalid_room_buy_in"
-    );
-    assert.equal(zero_rejection.reason, "invalid_room_buy_in");
-
-    client.socket.send(
-      JSON.stringify({
-        type: "join_match",
-        match_id: "invalid-buy-in",
-        client_id: "client-a",
-        room_buy_in_eva: 2.5
-      })
-    );
-    const fractional_rejection = await waitForMessage(
-      client.messages,
-      "command_rejected",
-      (message) => message.reason === "invalid_room_buy_in"
-    );
-    assert.equal(fractional_rejection.reason, "invalid_room_buy_in");
-
-    client.socket.close();
-  } finally {
-    server.close();
-    await once(server, "close");
-  }
-});
-
 test("join_match rejects fractional JSON number player_count", async () => {
   const server = createHealthServer();
   server.listen(0, "127.0.0.1");
@@ -1183,54 +1131,6 @@ test("join_match rejects fractional JSON number player_count", async () => {
     assert.equal(rejection.reason, "invalid_player_count");
 
     client.socket.close();
-  } finally {
-    server.close();
-    await once(server, "close");
-  }
-});
-
-test("existing match rejects a different room buy-in", async () => {
-  const server = createHealthServer();
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-
-  try {
-    const address = server.address() as AddressInfo;
-    const url = `ws://127.0.0.1:${address.port}/match`;
-    const client_a = await openClient(url);
-    const client_b = await openClient(url);
-    await waitForMessage(client_a.messages, "connection_ready", () => true);
-    await waitForMessage(client_b.messages, "connection_ready", () => true);
-
-    client_a.socket.send(
-      JSON.stringify({
-        type: "join_match",
-        match_id: "fixed-buy-in",
-        client_id: "client-a",
-        player_count: 2,
-        room_buy_in_eva: 3
-      })
-    );
-    await waitForMessage(client_a.messages, "join_accepted", (message) => message.role === "player");
-
-    client_b.socket.send(
-      JSON.stringify({
-        type: "join_match",
-        match_id: "fixed-buy-in",
-        client_id: "client-b",
-        player_count: 2,
-        room_buy_in_eva: 4
-      })
-    );
-    const rejection = await waitForMessage(
-      client_b.messages,
-      "command_rejected",
-      (message) => message.reason === "room_buy_in_mismatch"
-    );
-    assert.equal(rejection.reason, "room_buy_in_mismatch");
-
-    client_a.socket.close();
-    client_b.socket.close();
   } finally {
     server.close();
     await once(server, "close");
@@ -2572,7 +2472,8 @@ function publicRoomRecord(game_id: string, player_count: 2 | 3 | 4): Record<stri
     entry_fee_tier: "cheap",
     entry_fee_amount: "100000000000000000",
     player_count,
-    created_at: "2026-09-17T12:00:00.000Z"
+    created_at: "2026-09-17T12:00:00.000Z",
+    expires_at: "2026-09-18T12:00:00.000Z"
   };
 }
 

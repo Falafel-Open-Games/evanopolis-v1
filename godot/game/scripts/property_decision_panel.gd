@@ -12,6 +12,7 @@ const CollapsedWidth: float = 576.0
 const ExpandedWidth: float = 820.0
 const PanelHeight: float = 112.0
 const EdgeMargin: float = 28.0
+const DefaultPriceFontSize: int = 30
 
 var expanded: bool = false
 var details_available: bool = true
@@ -87,6 +88,10 @@ func set_property_data(data: Dictionary) -> void:
     balance_text = str(data.get("balance", ""))
     _refresh_balance_and_timer()
     price_label.text = str(data.get("price", "-"))
+    price_label.add_theme_font_size_override(
+        "font_size",
+        int(data.get("price_font_size", DefaultPriceFontSize))
+    )
     primary_button.text = str(data.get("primary_action", "BUY"))
     secondary_button.text = str(data.get("secondary_action", "PASS"))
     secondary_button.visible = bool(data.get("secondary_action_visible", true))

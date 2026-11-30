@@ -68,7 +68,7 @@ export interface MatchContext {
   readonly players: readonly PlayerSeat[];
   readonly spectators: readonly SpectatorSeat[];
   readonly recent_events?: readonly RevisionedMatchEvent[];
-  readonly turn_deadline_at?: string | null;
+  readonly turn_deadline_at: string | null;
 }
 
 export type RulesInitialStateOptions = Record<string, JsonValue>;

@@ -47,14 +47,18 @@ import type {
   EvanopolisSnapshot,
   EvanopolisSpecialPropertyOwnership
 } from "./evanopolis-state.js";
-import { EvanopolisStartingBalanceEva } from "./evanopolis-state.js";
 import {
   economyProfileForTier,
   initialBankReserveForMatch,
   initialJackpotForMatch,
   type EvanopolisEntryFeeTier
 } from "./economy-profile.js";
-import { EvaMicroUnitsPerEva, evaMicroFromDecimal, formatEvaMicro } from "./eva-money.js";
+import { formatEvaMicro } from "./eva-money.js";
+import {
+  clearBankruptPlayerAssets,
+  emergencyLiquidationForObligation,
+  transferPendingOrdersToCreditor
+} from "./emergency-liquidation.js";
 import {
   applyCardEffect,
   applyDevelopmentRefunds,
@@ -80,7 +84,6 @@ import {
 
 const SalidaJackpotFreeRollReward = 1;
 
-export { EvanopolisStartingBalanceEva };
 export type {
   EvanopolisCardDeckDefinition,
   EvanopolisCardDeckId,
@@ -104,33 +107,27 @@ export class EvanopolisRulesAdapter
     player_count: number,
     options: RulesInitialStateOptions = {}
   ): EvanopolisMatchState {
-    const room_buy_in_eva = Number(options.room_buy_in_eva ?? EvanopolisStartingBalanceEva);
     const random_seed = String(options.random_seed ?? randomBytes(32).toString("hex"));
     const entry_fee_tier = parseInitialEntryFeeTier(options.entry_fee_tier);
     // Only a custom tier takes its ticket from the options; a preset ticket is
     // checked against its tier just below.
     const custom_ticket_micro = entry_fee_tier === "custom" ? Number(options.ticket_micro) : undefined;
-    const economy_profile = entry_fee_tier === null
-      ? null
-      : economyProfileForTier(entry_fee_tier, custom_ticket_micro);
-    const ticket_micro = economy_profile?.ticket_micro ?? evaMicroFromDecimal(String(room_buy_in_eva));
+    const economy_profile = economyProfileForTier(entry_fee_tier, custom_ticket_micro);
+    const ticket_micro = economy_profile.ticket_micro;
     if (options.ticket_micro !== undefined && Number(options.ticket_micro) !== ticket_micro) {
-      throw new Error(`Ticket micro amount does not match ${entry_fee_tier ?? "legacy"} economy`);
+      throw new Error(`Ticket micro amount does not match ${entry_fee_tier} economy`);
     }
-    const player_starting_balance_micro = economy_profile?.player_starting_balance_micro ?? ticket_micro;
-    const raw_eva_scale_micro = economy_profile?.raw_eva_scale_micro ?? EvaMicroUnitsPerEva;
-    const jackpot_balance_micro = economy_profile === null
-      ? 0
-      : initialJackpotForMatch(economy_profile, player_count);
-    const bank_reserve_micro = economy_profile === null
-      ? 0
-      : initialBankReserveForMatch(economy_profile, player_count);
+    const ticket_eva = Number(formatEvaMicro(ticket_micro));
+    const player_starting_balance_micro = economy_profile.player_starting_balance_micro;
+    const raw_eva_scale_micro = economy_profile.raw_eva_scale_micro;
+    const jackpot_balance_micro = initialJackpotForMatch(economy_profile, player_count);
+    const bank_reserve_micro = initialBankReserveForMatch(economy_profile, player_count);
     const player_starting_balance_eva = Number(formatEvaMicro(player_starting_balance_micro));
     return {
       match_id,
       random_seed,
       dice_roll_count: 0,
-      room_buy_in_eva,
+      ticket_eva,
       entry_fee_tier,
       ticket_micro,
       player_starting_balance_micro,
@@ -188,8 +185,14 @@ export class EvanopolisRulesAdapter
     if (command.type === "request_pay_rent") {
       return this.handlePayRent(state, command);
     }
-    if (command.type === "request_accept_game_over") {
-      return this.handleAcceptGameOver(state, command);
+    if (command.type === "request_resolve_insolvency" || command.type === "request_declare_bankruptcy") {
+      if (!availableActions(state, context, command.player_id).includes(command.type)) {
+        return {
+          accepted: false,
+          reason: "action_not_available"
+        };
+      }
+      return this.handleResolveInsolvency(state, command);
     }
     if (command.type === "request_resolve_card") {
       return this.handleResolveCard(state, command);
@@ -210,24 +213,51 @@ export class EvanopolisRulesAdapter
   handleTurnTimeout(
     state: EvanopolisMatchState
   ): RulesCommandOutcome<EvanopolisMatchState> {
-    const active_player = state.players[state.active_player_index];
-    if (active_player === undefined || active_player.status !== "active") {
+    const timed_out_player = state.players[state.active_player_index];
+    if (timed_out_player === undefined || timed_out_player.status !== "active") {
       return { accepted: false, reason: "active_player_missing" };
     }
 
     const timeout_event: MatchEvent = {
       type: "turn_timed_out",
-      player_id: active_player.player_id
+      player_id: timed_out_player.player_id
     };
+    let timed_out_state = state;
+    const automatic_events: MatchEvent[] = [];
+    if (
+      !state.has_rolled_current_turn
+      && state.pending_card_resolution === null
+      && state.pending_rent === null
+      && !isPlayerJailed(state, timed_out_player.player_id)
+    ) {
+      const automatic_roll = this.handleRoll(state, {
+        type: "request_roll",
+        match_id: state.match_id,
+        client_id: "turn-timeout",
+        player_id: timed_out_player.player_id,
+        seen_revision: 0,
+        payload: {}
+      });
+      if (!automatic_roll.accepted) {
+        return automatic_roll;
+      }
+      timed_out_state = automatic_roll.state;
+      automatic_events.push(...(automatic_roll.events ?? []));
+    }
+
+    const active_player = timed_out_state.players[timed_out_state.active_player_index];
+    if (active_player === undefined || active_player.status !== "active") {
+      return { accepted: false, reason: "active_player_missing_after_timeout_roll" };
+    }
     let resolution: RulesCommandOutcome<EvanopolisMatchState> | null = null;
-    if (state.pending_card_resolution !== null) {
-      resolution = canAffordCardEffect(active_player, state.pending_card_resolution)
-        ? this.resolvePendingCard(state, active_player)
-        : this.handleAcceptCardGameOver(state, active_player);
-    } else if (state.pending_rent !== null) {
-      resolution = active_player.eva_balance_micro >= state.pending_rent.rent_micro
-        ? this.payPendingRent(state, active_player)
-        : this.acceptPendingRentGameOver(state, active_player);
+    if (timed_out_state.pending_card_resolution !== null) {
+      resolution = canAffordCardEffect(active_player, timed_out_state.pending_card_resolution)
+        ? this.resolvePendingCard(timed_out_state, active_player)
+        : this.resolvePendingCardInsolvency(timed_out_state, active_player);
+    } else if (timed_out_state.pending_rent !== null) {
+      resolution = active_player.eva_balance_micro >= timed_out_state.pending_rent.rent_micro
+        ? this.payPendingRent(timed_out_state, active_player)
+        : this.resolvePendingRentInsolvency(timed_out_state, active_player);
     }
 
     if (resolution !== null) {
@@ -239,7 +269,11 @@ export class EvanopolisRulesAdapter
         return {
           accepted: true,
           state: resolution.state,
-          events: [timeout_event, ...(resolution.events ?? [])]
+          events: [
+            timeout_event,
+            ...automatic_events,
+            ...withLiquidationSummaryLast(resolution.events ?? [])
+          ]
         };
       }
       const advanced = this.advanceTurn(resolution.state, true);
@@ -249,18 +283,25 @@ export class EvanopolisRulesAdapter
       return {
         accepted: true,
         state: advanced.state,
-        events: [timeout_event, ...(resolution.events ?? []), ...(advanced.events ?? [])]
+        events: [
+          timeout_event,
+          ...automatic_events,
+          ...withLiquidationSummaryLast([
+            ...(resolution.events ?? []),
+            ...(advanced.events ?? [])
+          ])
+        ]
       };
     }
 
-    const advanced = this.advanceTurn(state, true);
+    const advanced = this.advanceTurn(timed_out_state, true);
     if (!advanced.accepted) {
       return advanced;
     }
     return {
       accepted: true,
       state: advanced.state,
-      events: [timeout_event, ...(advanced.events ?? [])]
+      events: [timeout_event, ...automatic_events, ...(advanced.events ?? [])]
     };
   }
 
@@ -269,7 +310,7 @@ export class EvanopolisRulesAdapter
       match_id: state.match_id,
       ruleset_id: "evanopolis_v1",
       random_seed_commitment: commitRandomSeed(state.random_seed),
-      room_buy_in_eva: state.room_buy_in_eva,
+      ticket_eva: state.ticket_eva,
       entry_fee_tier: state.entry_fee_tier,
       ticket_micro: state.ticket_micro,
       player_starting_balance_micro: state.player_starting_balance_micro,
@@ -294,7 +335,7 @@ export class EvanopolisRulesAdapter
       random_seed_commitment: commitRandomSeed(state.random_seed),
       ...(context.phase === "finished" ? { random_seed_reveal: state.random_seed } : {}),
       dice_roll_count: state.dice_roll_count,
-      room_buy_in_eva: state.room_buy_in_eva,
+      ticket_eva: state.ticket_eva,
       entry_fee_tier: state.entry_fee_tier,
       ticket_micro: state.ticket_micro,
       jackpot_balance_micro: state.jackpot_balance_micro,
@@ -304,7 +345,7 @@ export class EvanopolisRulesAdapter
       has_rolled_current_turn: state.has_rolled_current_turn,
       ...(local_player === undefined ? {} : { local_player_id: local_player.player_id }),
       active_player_id: state.players[state.active_player_index]?.player_id ?? "",
-      turn_deadline_at: context.turn_deadline_at ?? null,
+      turn_deadline_at: context.turn_deadline_at,
       winner_player_id: winnerPlayerId(state),
       players: state.players.map((player) => {
         const seat = context.players.find((candidate) => candidate.player_id === player.player_id);
@@ -325,7 +366,7 @@ export class EvanopolisRulesAdapter
       pending_rent: state.pending_rent,
       pending_card_resolution: state.pending_card_resolution,
       dice: state.dice,
-      jailed_player_ids: state.jailed_player_ids ?? [],
+      jailed_player_ids: state.jailed_player_ids,
       available_actions: availableActions(state, context, local_player?.player_id),
       recent_events: context.recent_events ?? []
     };
@@ -369,8 +410,7 @@ export class EvanopolisRulesAdapter
     );
     const start_reward_payout = payRewardFromBank(
       start_reward_micro,
-      state.bank_reserve_micro,
-      state.entry_fee_tier !== null
+      state.bank_reserve_micro
     );
     const actual_start_reward_micro = start_reward_payout.actual_amount_micro;
     const start_reward_eva = Number(formatEvaMicro(actual_start_reward_micro));
@@ -434,7 +474,7 @@ export class EvanopolisRulesAdapter
         dice,
         jailed_player_ids: jail_event.length > 0
           ? addJailedPlayer(state, active_player.player_id)
-          : state.jailed_player_ids ?? []
+          : state.jailed_player_ids
       },
       events: [
         {
@@ -827,7 +867,7 @@ export class EvanopolisRulesAdapter
     };
   }
 
-  private handleAcceptGameOver(
+  private handleResolveInsolvency(
     state: EvanopolisMatchState,
     command: CommandEnvelope
   ): RulesCommandOutcome<EvanopolisMatchState> {
@@ -851,7 +891,7 @@ export class EvanopolisRulesAdapter
       };
     }
     if (state.pending_card_resolution !== null) {
-      return this.handleAcceptCardGameOver(state, active_player);
+      return this.resolvePendingCardInsolvency(state, active_player);
     }
     if (state.pending_rent === null || state.pending_rent.payer_player_id !== active_player.player_id) {
       return {
@@ -868,21 +908,50 @@ export class EvanopolisRulesAdapter
       };
     }
 
-    return this.acceptPendingRentGameOver(state, active_player);
+    return this.resolvePendingRentInsolvency(state, active_player);
   }
 
-  private acceptPendingRentGameOver(
+  private resolvePendingRentInsolvency(
     state: EvanopolisMatchState,
     active_player: EvanopolisPlayerState
   ): RulesCommandOutcome<EvanopolisMatchState> {
     const unpaid_rent = state.pending_rent;
     assertDefined(unpaid_rent, "pending rent");
 
+    const liquidation = emergencyLiquidationForObligation(
+      state,
+      active_player.player_id,
+      unpaid_rent.rent_micro
+    );
+    if (liquidation.solvent) {
+      const payment = this.payPendingRent(liquidation.state, active_player);
+      if (!payment.accepted) {
+        return payment;
+      }
+      return {
+        accepted: true,
+        state: payment.state,
+        events: liquidationPaymentEvents(liquidation.events, payment.events ?? [])
+      };
+    }
+
     const transferred_balance_eva = active_player.eva_balance;
     const transferred_balance_micro = active_player.eva_balance_micro;
     const transferred_space_ids = state.terrain_ownership
       .filter((ownership) => ownership.owner_player_id === active_player.player_id)
       .map((ownership) => ownership.space_id);
+    const transferred_special_property_space_ids = state.special_property_ownership
+      .filter((ownership) => ownership.owner_player_id === active_player.player_id)
+      .map((ownership) => ownership.space_id);
+    const transferred_development_space_ids = state.terrain_developments
+      .filter((development) => transferred_space_ids.includes(development.space_id))
+      .map((development) => development.space_id);
+    const transferred_order_ids = state.development_orders
+      .filter((order) => (
+        order.player_id === active_player.player_id
+        && transferred_space_ids.includes(order.space_id)
+      ))
+      .map((order) => order.order_id);
     const players = transferGameOverAssets(
       state.players,
       active_player.player_id,
@@ -900,10 +969,17 @@ export class EvanopolisRulesAdapter
       active_player.player_id,
       unpaid_rent.owner_player_id
     );
+    const transferred_space_id_set = new Set(transferred_space_ids);
+    const transferred_development_orders = transferPendingOrdersToCreditor(
+      state.development_orders,
+      active_player.player_id,
+      unpaid_rent.owner_player_id,
+      transferred_space_id_set
+    );
     const delivery = deliverDevelopmentOrdersForPlayer(
       terrain_ownership,
       state.terrain_developments,
-      state.development_orders,
+      transferred_development_orders,
       players[next_player_index]?.player_id ?? "",
       state.raw_eva_scale_micro
     );
@@ -922,6 +998,9 @@ export class EvanopolisRulesAdapter
         transferred_balance_eva,
         transferred_balance_micro,
         transferred_space_ids,
+        transferred_special_property_space_ids,
+        transferred_development_space_ids,
+        transferred_order_ids,
         next_player_id: next_player?.player_id ?? ""
       }
     ];
@@ -951,7 +1030,7 @@ export class EvanopolisRulesAdapter
     };
   }
 
-  private handleAcceptCardGameOver(
+  private resolvePendingCardInsolvency(
     state: EvanopolisMatchState,
     active_player: EvanopolisPlayerState
   ): RulesCommandOutcome<EvanopolisMatchState> {
@@ -970,12 +1049,44 @@ export class EvanopolisRulesAdapter
       };
     }
 
+    const obligation_micro = Math.abs(pending_card.effect.amount_micro);
+    const liquidation = emergencyLiquidationForObligation(
+      state,
+      active_player.player_id,
+      obligation_micro
+    );
+    if (liquidation.solvent) {
+      const payment = this.resolvePendingCard(liquidation.state, active_player);
+      if (!payment.accepted) {
+        return payment;
+      }
+      return {
+        accepted: true,
+        state: payment.state,
+        events: liquidationPaymentEvents(liquidation.events, payment.events ?? [])
+      };
+    }
+
     const players = markPlayerGameOver(state.players, active_player.player_id);
+    const returned_balance_micro = active_player.eva_balance_micro;
+    const returned_terrain_space_ids = state.terrain_ownership
+      .filter((ownership) => ownership.owner_player_id === active_player.player_id)
+      .map((ownership) => ownership.space_id);
+    const returned_special_property_space_ids = state.special_property_ownership
+      .filter((ownership) => ownership.owner_player_id === active_player.player_id)
+      .map((ownership) => ownership.space_id);
+    const returned_development_space_ids = state.terrain_developments
+      .filter((development) => returned_terrain_space_ids.includes(development.space_id))
+      .map((development) => development.space_id);
+    const cancelled_order_ids = state.development_orders
+      .filter((order) => order.player_id === active_player.player_id)
+      .map((order) => order.order_id);
+    const cleared_assets = clearBankruptPlayerAssets(state, active_player.player_id);
     const next_player_index = nextActivePlayerIndex(players, state.active_player_index);
     const delivery = deliverDevelopmentOrdersForPlayer(
-      state.terrain_ownership,
-      state.terrain_developments,
-      state.development_orders,
+      cleared_assets.terrain_ownership,
+      cleared_assets.terrain_developments,
+      cleared_assets.development_orders,
       players[next_player_index]?.player_id ?? "",
       state.raw_eva_scale_micro
     );
@@ -992,6 +1103,11 @@ export class EvanopolisRulesAdapter
         card_id: pending_card.card_id,
         amount_eva: pending_card.effect.amount_eva,
         amount_micro: pending_card.effect.amount_micro,
+        returned_balance_micro,
+        returned_terrain_space_ids,
+        returned_special_property_space_ids,
+        returned_development_space_ids,
+        cancelled_order_ids,
         next_player_id: next_player?.player_id ?? ""
       }
     ];
@@ -1010,6 +1126,9 @@ export class EvanopolisRulesAdapter
         active_player_index: next_player_index,
         has_rolled_current_turn: false,
         players: delivered_players,
+        bank_reserve_micro: state.bank_reserve_micro + returned_balance_micro,
+        terrain_ownership: cleared_assets.terrain_ownership,
+        special_property_ownership: cleared_assets.special_property_ownership,
         terrain_developments: delivery.terrain_developments,
         development_orders: delivery.development_orders,
         pending_card_resolution: null
@@ -1083,8 +1202,7 @@ export class EvanopolisRulesAdapter
       : 0;
     const reward_payout = payRewardFromBank(
       Math.max(0, nominal_amount_micro),
-      state.bank_reserve_micro,
-      state.entry_fee_tier !== null
+      state.bank_reserve_micro
     );
     const actual_amount_micro = nominal_amount_micro > 0
       ? reward_payout.actual_amount_micro
@@ -1229,7 +1347,7 @@ export class EvanopolisRulesAdapter
         development_orders: delivery.development_orders,
         jailed_player_ids: active_player_serves_jail_sentence
           ? removeJailedPlayer(state, active_player.player_id)
-          : state.jailed_player_ids ?? []
+          : state.jailed_player_ids
       },
       events: [...served_sentence_events, event, ...delivery.events]
     };
@@ -1239,6 +1357,29 @@ export class EvanopolisRulesAdapter
 
 function commitRandomSeed(random_seed: string): string {
   return createHash("sha256").update(random_seed, "utf8").digest("hex");
+}
+
+function liquidationPaymentEvents(
+  liquidation_events: readonly MatchEvent[],
+  payment_events: readonly MatchEvent[]
+): MatchEvent[] {
+  const summary_events = liquidation_events.filter(
+    (event) => event.type === "emergency_liquidation_completed"
+  );
+  const detail_events = liquidation_events.filter(
+    (event) => event.type !== "emergency_liquidation_completed"
+  );
+  return [...detail_events, ...payment_events, ...summary_events];
+}
+
+function withLiquidationSummaryLast(events: readonly MatchEvent[]): MatchEvent[] {
+  const summary_events = events.filter(
+    (event) => event.type === "emergency_liquidation_completed"
+  );
+  const preceding_events = events.filter(
+    (event) => event.type !== "emergency_liquidation_completed"
+  );
+  return [...preceding_events, ...summary_events];
 }
 
 function balancesAfterBankPayment(
@@ -1274,9 +1415,9 @@ function bankPaymentDistributedEvent(
   };
 }
 
-function parseInitialEntryFeeTier(value: unknown): EvanopolisEntryFeeTier | null {
-  if (value === undefined || value === null) {
-    return null;
+function parseInitialEntryFeeTier(value: unknown): EvanopolisEntryFeeTier {
+  if (value === undefined) {
+    return "average";
   }
   if (value === "cheap" || value === "average" || value === "deluxe" || value === "custom") {
     return value;

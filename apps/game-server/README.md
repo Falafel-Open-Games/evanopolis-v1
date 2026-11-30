@@ -54,7 +54,8 @@ test/
 - the 36-space board vocabulary
 - player positions
 - active player turn state
-- temporary development room options such as `room_buy_in_eva`
+- the fixed finite Average economy for free play
+- trusted paid-room economy profiles
 - rules-specific debug logs such as post-command EVA balances
 - `request_roll`
 - `request_end_turn`

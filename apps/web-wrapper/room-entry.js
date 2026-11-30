@@ -176,7 +176,7 @@ const AdmissionNotices = {
 };
 
 const pageParams = new URLSearchParams(window.location.search);
-const configuredGameId = pageParams.get("game_id") || pageParams.get("room") || "";
+const configuredGameId = pageParams.get("game_id") || "";
 const configuredHostView = configuredGameId !== "" && pageParams.get("view") === "host";
 let authSession = null;
 let activeRoom = null;

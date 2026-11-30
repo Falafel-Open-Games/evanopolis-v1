@@ -86,8 +86,8 @@ test("host creates a shareable free game and enters through the minimal client",
   page.element("enter-free-game-button").listeners.get("click")();
   assert.match(page.assignedUrl, /^\.\/free-client\.html\?/);
   assert.match(page.assignedUrl, /mode=free_play/);
-  assert.match(page.assignedUrl, /entry_fee_tier=average/);
-  assert.doesNotMatch(page.assignedUrl, /room_buy_in_eva=50/);
+  assert.doesNotMatch(page.assignedUrl, /entry_fee_tier=/);
+  assert.doesNotMatch(page.assignedUrl, /ticket_eva=/);
 });
 
 test("invitee sees room details and no host sharing controls", () => {
@@ -189,7 +189,7 @@ test("free client waits for a player gesture", async () => {
   await new Promise(setImmediate);
   assert.equal(page.element("game-frame").hidden, true);
   assert.match(page.element("game-frame").src, /game\/index\.html/);
-  assert.match(page.element("game-frame").src, /entry_fee_tier=average/);
+  assert.doesNotMatch(page.element("game-frame").src, /entry_fee_tier=/);
   assert.equal(page.element("loading-panel").hidden, true);
   assert.equal(page.element("game-launch-panel").hidden, false);
 });

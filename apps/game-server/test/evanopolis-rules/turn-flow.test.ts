@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EvanopolisRulesAdapter, EvanopolisStartingBalanceEva, MatchRegistry } from "../../src/index.js";
+import { EvanopolisRulesAdapter, MatchRegistry } from "../../src/index.js";
 import type {
   CommandEnvelope,
   EvanopolisDefinition,
@@ -10,14 +10,20 @@ import type {
 } from "../../src/index.js";
 import { evaMicroFromDecimal } from "../../src/evanopolis-rules/eva-money.js";
 
-const LegacyStartingBalanceMicro = evaMicroFromDecimal(String(EvanopolisStartingBalanceEva));
+const RawTestStartingBalanceEva = 50;
+const RawTestStartingBalanceMicro = evaMicroFromDecimal(String(RawTestStartingBalanceEva));
+const RawTestTicketMicro = evaMicroFromDecimal("62.5");
 
 function createMatch(random_seed = "evanopolis:demo") {
   const registry = new MatchRegistry<EvanopolisMatchState, EvanopolisSnapshot, EvanopolisDefinition>({
     player_count: 3,
     rules: new EvanopolisRulesAdapter()
   });
-  return registry.getOrCreate("demo", 3, { random_seed });
+  return registry.getOrCreate("demo", 3, {
+    random_seed,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestTicketMicro
+  });
 }
 
 function createActiveMatch(random_seed = "evanopolis:demo") {
@@ -39,7 +45,7 @@ function createAveragePaidMatchWithRolls(rolls: readonly [number, number][]) {
   });
   const match = registry.getOrCreate("demo", 3, {
     random_seed: seedForRolls(rolls),
-    room_buy_in_eva: 0.5,
+    ticket_eva: 0.5,
     entry_fee_tier: "average",
     ticket_micro: 500_000
   });
@@ -170,7 +176,7 @@ test("active player can roll once and the snapshot contains renderable dice and 
   const player = result.snapshot.players[0];
   assert.ok(player !== undefined);
   assert.equal(player.position, 7);
-  assert.equal(player.eva_balance, EvanopolisStartingBalanceEva);
+  assert.equal(player.eva_balance, RawTestStartingBalanceEva);
   assert.ok(result.snapshot.dice !== null);
   assert.equal(result.snapshot.dice_roll_count, 1);
   assert.equal(result.snapshot.dice.die_1, 3);
@@ -215,7 +221,10 @@ test("same match seed reproduces the same first dice roll", () => {
 
 test("passing salida credits 2 EVA and records a jackpot free roll award", () => {
   const rules = new EvanopolisRulesAdapter();
-  const state = stateReadyToRollAt(34, seedForRolls([[1, 2]]));
+  const state: EvanopolisMatchState = {
+    ...stateReadyToRollAt(34, seedForRolls([[1, 2]])),
+    bank_reserve_micro: 10_000_000
+  };
   const context: MatchContext = activeContext(3);
 
   const result = rules.handleCommand(state, command({ seen_revision: context.revision }), context);
@@ -225,7 +234,7 @@ test("passing salida credits 2 EVA and records a jackpot free roll award", () =>
     return;
   }
   assert.equal(result.state.players[0]?.position, 1);
-  assert.equal(result.state.players[0]?.eva_balance, EvanopolisStartingBalanceEva + 2);
+  assert.equal(result.state.players[0]?.eva_balance, RawTestStartingBalanceEva + 2);
   assert.deepEqual(result.events, [
     {
       type: "dice_rolled",
@@ -244,7 +253,7 @@ test("passing salida credits 2 EVA and records a jackpot free roll award", () =>
       amount_eva: 2,
       amount_micro: 2_000_000,
       nominal_amount_micro: 2_000_000,
-      bank_reserve_after_micro: 0,
+      bank_reserve_after_micro: 8_000_000,
       jackpot_free_rolls_awarded: 1,
       exact_landing: false
     }
@@ -253,7 +262,10 @@ test("passing salida credits 2 EVA and records a jackpot free roll award", () =>
 
 test("landing exactly on salida credits 3 EVA total", () => {
   const rules = new EvanopolisRulesAdapter();
-  const state = stateReadyToRollAt(31, seedForRolls([[2, 3]]));
+  const state: EvanopolisMatchState = {
+    ...stateReadyToRollAt(31, seedForRolls([[2, 3]])),
+    bank_reserve_micro: 10_000_000
+  };
   const context: MatchContext = activeContext(3);
 
   const result = rules.handleCommand(state, command({ seen_revision: context.revision }), context);
@@ -263,7 +275,7 @@ test("landing exactly on salida credits 3 EVA total", () => {
     return;
   }
   assert.equal(result.state.players[0]?.position, 0);
-  assert.equal(result.state.players[0]?.eva_balance, EvanopolisStartingBalanceEva + 3);
+  assert.equal(result.state.players[0]?.eva_balance, RawTestStartingBalanceEva + 3);
   assert.deepEqual(result.events, [
     {
       type: "dice_rolled",
@@ -282,7 +294,7 @@ test("landing exactly on salida credits 3 EVA total", () => {
       amount_eva: 3,
       amount_micro: 3_000_000,
       nominal_amount_micro: 3_000_000,
-      bank_reserve_after_micro: 0,
+      bank_reserve_after_micro: 7_000_000,
       jackpot_free_rolls_awarded: 1,
       exact_landing: true
     }
@@ -301,14 +313,14 @@ test("movement that does not cross salida does not award a start bonus", () => {
     return;
   }
   assert.equal(result.state.players[0]?.position, 7);
-  assert.equal(result.state.players[0]?.eva_balance, EvanopolisStartingBalanceEva);
+  assert.equal(result.state.players[0]?.eva_balance, RawTestStartingBalanceEva);
   assert.equal((result.events ?? []).some((event) => event.type === "start_bonus_collected"), false);
 });
 
 test("paid Start reward drains the remaining bank reserve as a partial payout", () => {
   const rules = new EvanopolisRulesAdapter();
   const initial_state = rules.createInitialState("demo", 3, {
-    room_buy_in_eva: 0.5,
+    ticket_eva: 0.5,
     entry_fee_tier: "average",
     ticket_micro: 500_000,
     random_seed: seedForRolls([[1, 2]])
@@ -348,7 +360,7 @@ test("paid Start reward drains the remaining bank reserve as a partial payout", 
 test("paid Start reward pays zero when the bank reserve is empty", () => {
   const rules = new EvanopolisRulesAdapter();
   const initial_state = rules.createInitialState("demo", 3, {
-    room_buy_in_eva: 0.5,
+    ticket_eva: 0.5,
     entry_fee_tier: "average",
     ticket_micro: 500_000,
     random_seed: seedForRolls([[1, 2]])
@@ -508,7 +520,7 @@ test("landing on destiny waits for acknowledgement before applying card effect",
   assert.equal(pending_card.effect.type, "eva_delta");
   assert.equal(roll_result.snapshot.players[0]?.position, 12);
   assert.equal(roll_result.snapshot.dice_roll_count, 1);
-  assert.equal(roll_result.snapshot.players[0]?.eva_balance, EvanopolisStartingBalanceEva);
+  assert.equal(roll_result.snapshot.players[0]?.eva_balance, RawTestStartingBalanceEva);
   assert.deepEqual(roll_result.snapshot.available_actions, ["request_resolve_card"]);
   const observer_snapshot = match.snapshotFor("client-b");
   assert.deepEqual(observer_snapshot.pending_card_resolution, pending_card);
@@ -562,7 +574,7 @@ test("landing on destiny waits for acknowledgement before applying card effect",
   assert.equal(match.snapshotFor("client-b").pending_card_resolution, null);
   assert.equal(
     resolve_result.snapshot.players[0]?.eva_balance,
-    EvanopolisStartingBalanceEva + pending_card.effect.amount_eva
+    RawTestStartingBalanceEva + pending_card.effect.amount_eva
   );
   assert.equal(resolve_result.snapshot.active_player_id, "player_1");
   assert.deepEqual(resolve_result.snapshot.available_actions, ["request_end_turn"]);
@@ -587,22 +599,24 @@ test("landing on destiny waits for acknowledgement before applying card effect",
       event: expectedBankDistribution(
         Math.abs(pending_card.effect.amount_micro),
         "negative_card",
-        pending_card.card_id
+        pending_card.card_id,
+        18_750_000,
+        18_750_000
       )
     }
   ]);
 });
 
-test("unaffordable card payment requires accepting game over", () => {
+test("bank-creditor insolvency returns all assets and remaining EVA", () => {
   const rules = new EvanopolisRulesAdapter();
   const state: EvanopolisMatchState = {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 1,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -622,8 +636,8 @@ test("unaffordable card payment requires accepting game over", () => {
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -649,6 +663,7 @@ test("unaffordable card payment requires accepting game over", () => {
         amount_micro: -2_000_000
       }
     },
+    jailed_player_ids: [],
     dice: {
       die_1: 6,
       die_2: 6,
@@ -657,7 +672,7 @@ test("unaffordable card payment requires accepting game over", () => {
   };
   const context: MatchContext = activeContext(1);
 
-  assert.deepEqual(rules.buildPublicSnapshot(state, context, "client-a").available_actions, ["request_accept_game_over"]);
+  assert.deepEqual(rules.buildPublicSnapshot(state, context, "client-a").available_actions, ["request_declare_bankruptcy"]);
 
   const resolve_result = rules.handleCommand(
     state,
@@ -675,7 +690,7 @@ test("unaffordable card payment requires accepting game over", () => {
   const game_over_result = rules.handleCommand(
     state,
     command({
-      type: "request_accept_game_over",
+      type: "request_declare_bankruptcy",
       seen_revision: context.revision
     }),
     context
@@ -687,12 +702,8 @@ test("unaffordable card payment requires accepting game over", () => {
   assert.equal(game_over_result.state.players[0]?.status, "game_over");
   assert.equal(game_over_result.state.players[0]?.eva_balance, 0);
   assert.equal(game_over_result.state.pending_card_resolution, null);
-  assert.deepEqual(game_over_result.state.terrain_ownership, [
-    {
-      space_id: "terrain_caracas_1",
-      owner_player_id: "player_1"
-    }
-  ]);
+  assert.deepEqual(game_over_result.state.terrain_ownership, []);
+  assert.equal(game_over_result.state.bank_reserve_micro, 1_000_000);
   assert.deepEqual(game_over_result.events, [
     {
       type: "player_eliminated",
@@ -703,6 +714,11 @@ test("unaffordable card payment requires accepting game over", () => {
       card_id: "destiny_operating_tax",
       amount_eva: -2,
       amount_micro: -2_000_000,
+      returned_balance_micro: 1_000_000,
+      returned_terrain_space_ids: ["terrain_caracas_1"],
+      returned_special_property_space_ids: [],
+      returned_development_space_ids: [],
+      cancelled_order_ids: [],
       next_player_id: "player_2"
     },
     {
@@ -716,7 +732,7 @@ test("unaffordable card payment requires accepting game over", () => {
 test("paid positive card reward drains the remaining bank reserve as a partial payout", () => {
   const rules = new EvanopolisRulesAdapter();
   const initial_state = rules.createInitialState("demo", 3, {
-    room_buy_in_eva: 0.5,
+    ticket_eva: 0.5,
     entry_fee_tier: "average",
     ticket_micro: 500_000
   });
@@ -768,7 +784,7 @@ test("paid positive card reward drains the remaining bank reserve as a partial p
 test("paid positive card reward pays zero when the bank reserve is empty", () => {
   const rules = new EvanopolisRulesAdapter();
   const initial_state = rules.createInitialState("demo", 3, {
-    room_buy_in_eva: 0.5,
+    ticket_eva: 0.5,
     entry_fee_tier: "average",
     ticket_micro: 500_000
   });
@@ -864,7 +880,7 @@ test("active player can purchase an unowned terrain after rolling onto it", () =
     }
   ]);
   assert.equal(result.snapshot.players[0]?.eva_balance, 48);
-  assert.equal(result.snapshot.players[1]?.eva_balance, EvanopolisStartingBalanceEva);
+  assert.equal(result.snapshot.players[1]?.eva_balance, RawTestStartingBalanceEva);
   assert.equal(result.snapshot.pending_rent, null);
   assert.deepEqual(result.snapshot.available_actions, ["request_end_turn"]);
   assert.deepEqual(result.events, [
@@ -882,7 +898,13 @@ test("active player can purchase an unowned terrain after rolling onto it", () =
     {
       match_id: "demo",
       revision: 5,
-      event: expectedBankDistribution(2_000_000, "terrain_purchase", "terrain_asuncion_1")
+      event: expectedBankDistribution(
+        2_000_000,
+        "terrain_purchase",
+        "terrain_asuncion_1",
+        18_750_000,
+        18_750_000
+      )
     }
   ]);
 });
@@ -932,10 +954,10 @@ test("active player cannot purchase terrain without enough EVA", () => {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -955,8 +977,8 @@ test("active player cannot purchase terrain without enough EVA", () => {
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -967,6 +989,7 @@ test("active player cannot purchase terrain without enough EVA", () => {
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = activeContext(1);
@@ -1068,7 +1091,13 @@ test("active player can purchase an unowned special property after rolling onto 
     {
       match_id: "demo",
       revision: 5,
-      event: expectedBankDistribution(5_000_000, "special_property_purchase", "special_importer_1")
+      event: expectedBankDistribution(
+        5_000_000,
+        "special_property_purchase",
+        "special_importer_1",
+        18_750_000,
+        18_750_000
+      )
     }
   ]);
 });
@@ -1079,10 +1108,10 @@ test("active player cannot purchase special property without enough EVA", () => 
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -1102,8 +1131,8 @@ test("active player cannot purchase special property without enough EVA", () => 
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -1114,6 +1143,7 @@ test("active player cannot purchase special property without enough EVA", () => 
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = activeContext(1);
@@ -1335,10 +1365,10 @@ test("active player cannot pay rent without enough EVA", () => {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -1351,8 +1381,8 @@ test("active player cannot pay rent without enough EVA", () => {
         player_id: "player_1",
         position: 7,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
@@ -1381,6 +1411,7 @@ test("active player cannot pay rent without enough EVA", () => {
       rent_micro: evaMicroFromDecimal(String(1))
     },
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = activeContext(1);
@@ -1400,19 +1431,19 @@ test("active player cannot pay rent without enough EVA", () => {
   if (!result.accepted) {
     assert.equal(result.reason, "insufficient_eva");
   }
-  assert.deepEqual(rules.buildPublicSnapshot(state, context, "client-b").available_actions, ["request_accept_game_over"]);
+  assert.deepEqual(rules.buildPublicSnapshot(state, context, "client-b").available_actions, ["request_declare_bankruptcy"]);
 });
 
-test("active player accepts game over when they cannot afford pending rent", () => {
+test("player-creditor insolvency transfers remaining assets without partial payment", () => {
   const rules = new EvanopolisRulesAdapter();
   const state: EvanopolisMatchState = {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -1425,8 +1456,8 @@ test("active player accepts game over when they cannot afford pending rent", () 
         player_id: "player_1",
         position: 7,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
@@ -1460,10 +1491,11 @@ test("active player accepts game over when they cannot afford pending rent", () 
       space_id: "terrain_asuncion_1",
       payer_player_id: "player_2",
       owner_player_id: "player_1",
-      rent_eva: 1,
-      rent_micro: evaMicroFromDecimal(String(1))
+      rent_eva: 4,
+      rent_micro: evaMicroFromDecimal(String(4))
     },
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = activeContext(1);
@@ -1471,7 +1503,7 @@ test("active player accepts game over when they cannot afford pending rent", () 
   const result = rules.handleCommand(
     state,
     command({
-      type: "request_accept_game_over",
+      type: "request_declare_bankruptcy",
       client_id: "client-b",
       player_id: "player_2",
       seen_revision: context.revision
@@ -1511,11 +1543,14 @@ test("active player accepts game over when they cannot afford pending rent", () 
       creditor_player_id: "player_1",
       reason: "insufficient_rent",
       space_id: "terrain_asuncion_1",
-      unpaid_rent_eva: 1,
-      unpaid_rent_micro: 1_000_000,
+      unpaid_rent_eva: 4,
+      unpaid_rent_micro: 4_000_000,
       transferred_balance_eva: 0.5,
       transferred_balance_micro: 500_000,
       transferred_space_ids: ["terrain_caracas_1"],
+      transferred_special_property_space_ids: ["special_importer_1"],
+      transferred_development_space_ids: [],
+      transferred_order_ids: [],
       next_player_id: "player_1"
     },
     {
@@ -1530,16 +1565,189 @@ test("active player accepts game over when they cannot afford pending rent", () 
   assert.deepEqual(owner_snapshot.available_actions, []);
 });
 
+test("emergency liquidation pays rent and matches turn-timeout resolution", () => {
+  const rules = new EvanopolisRulesAdapter();
+  const state: EvanopolisMatchState = {
+    match_id: "demo",
+    random_seed: "test-seed",
+    dice_roll_count: 0,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
+    raw_eva_scale_micro: 1_000_000,
+    jackpot_balance_micro: 0,
+    bank_reserve_micro: 0,
+    referral_balance_micro: 0,
+    burned_eva_micro: 0,
+    active_player_index: 0,
+    has_rolled_current_turn: true,
+    players: [
+      {
+        player_id: "player_1",
+        position: 7,
+        status: "active",
+        eva_balance: 0.2,
+        eva_balance_micro: 200_000
+      },
+      {
+        player_id: "player_2",
+        position: 7,
+        status: "active",
+        eva_balance: 50,
+        eva_balance_micro: 50_000_000
+      }
+    ],
+    card_decks: [],
+    terrain_ownership: [
+      { space_id: "terrain_caracas_1", owner_player_id: "player_1" },
+      { space_id: "terrain_asuncion_1", owner_player_id: "player_2" }
+    ],
+    special_property_ownership: [],
+    terrain_developments: [{
+      space_id: "terrain_caracas_1",
+      level: 1,
+      has_container: true,
+      machine_lot_count: 0
+    }],
+    development_orders: [],
+    next_development_order_index: 1,
+    pending_rent: {
+      space_id: "terrain_asuncion_1",
+      payer_player_id: "player_1",
+      owner_player_id: "player_2",
+      rent_eva: 1,
+      rent_micro: 1_000_000
+    },
+    pending_card_resolution: null,
+    jailed_player_ids: [],
+    dice: null
+  };
+  const context: MatchContext = activeContext(1);
+
+  const explicit = rules.handleCommand(
+    state,
+    command({ type: "request_resolve_insolvency", seen_revision: context.revision }),
+    context
+  );
+  const timed_out = rules.handleTurnTimeout(state);
+
+  assert.equal(explicit.accepted, true);
+  assert.equal(timed_out.accepted, true);
+  if (!explicit.accepted || !timed_out.accepted) {
+    return;
+  }
+  for (const result of [explicit, timed_out]) {
+    assert.equal(result.state.players[0]?.eva_balance_micro, 0);
+    assert.equal(result.state.players[1]?.eva_balance_micro, 51_000_000);
+    assert.equal(result.state.bank_reserve_micro, 200_000);
+    assert.deepEqual(result.state.terrain_developments, []);
+    assert.deepEqual(result.state.terrain_ownership, state.terrain_ownership);
+    assert.equal(result.state.pending_rent, null);
+    assert.equal(
+      result.events?.some((event) => event.type === "emergency_liquidation_completed"),
+      true
+    );
+    assert.equal(result.events?.some((event) => event.type === "rent_paid"), true);
+    const event_types = result.events?.map((event) => event.type) ?? [];
+    assert.equal(
+      event_types.indexOf("emergency_liquidation_completed") > event_types.indexOf("rent_paid"),
+      true
+    );
+    assert.equal(result.events?.at(-1)?.type, "emergency_liquidation_completed");
+  }
+});
+
+test("emergency liquidation pays a negative card through the bank distribution", () => {
+  const rules = new EvanopolisRulesAdapter();
+  const state: EvanopolisMatchState = {
+    match_id: "demo",
+    random_seed: "test-seed",
+    dice_roll_count: 0,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
+    raw_eva_scale_micro: 1_000_000,
+    jackpot_balance_micro: 0,
+    bank_reserve_micro: 0,
+    referral_balance_micro: 0,
+    burned_eva_micro: 0,
+    active_player_index: 0,
+    has_rolled_current_turn: true,
+    players: [
+      {
+        player_id: "player_1",
+        position: 12,
+        status: "active",
+        eva_balance: 0.2,
+        eva_balance_micro: 200_000
+      },
+      {
+        player_id: "player_2",
+        position: 0,
+        status: "active",
+        eva_balance: 50,
+        eva_balance_micro: 50_000_000
+      }
+    ],
+    card_decks: [],
+    terrain_ownership: [],
+    special_property_ownership: [{
+      space_id: "special_importer_1",
+      owner_player_id: "player_1"
+    }],
+    terrain_developments: [],
+    development_orders: [],
+    next_development_order_index: 1,
+    pending_rent: null,
+    pending_card_resolution: {
+      deck_id: "destiny",
+      card_id: "destiny_operating_tax",
+      player_id: "player_1",
+      space_id: "destiny_1",
+      effect: {
+        type: "eva_delta",
+        amount_eva: -2,
+        amount_micro: -2_000_000
+      }
+    },
+    jailed_player_ids: [],
+    dice: null
+  };
+  const context: MatchContext = activeContext(1);
+
+  const result = rules.handleCommand(
+    state,
+    command({ type: "request_resolve_insolvency", seen_revision: context.revision }),
+    context
+  );
+
+  assert.equal(result.accepted, true);
+  if (!result.accepted) {
+    return;
+  }
+  assert.equal(result.state.players[0]?.status, "active");
+  assert.equal(result.state.players[0]?.eva_balance_micro, 0);
+  assert.deepEqual(result.state.special_property_ownership, []);
+  assert.equal(result.state.referral_balance_micro, 600_000);
+  assert.equal(result.state.burned_eva_micro, 200_000);
+  assert.equal(result.state.jackpot_balance_micro, 200_000);
+  assert.equal(result.state.bank_reserve_micro, 1_700_000);
+  assert.equal(result.state.pending_card_resolution, null);
+  assert.equal(result.events?.at(-1)?.type, "emergency_liquidation_completed");
+});
+
 test("owner landing on their own terrain does not create pending rent", () => {
   const rules = new EvanopolisRulesAdapter();
   const state: EvanopolisMatchState = {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -1552,15 +1760,15 @@ test("owner landing on their own terrain does not create pending rent", () => {
         player_id: "player_1",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -1576,6 +1784,7 @@ test("owner landing on their own terrain does not create pending rent", () => {
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = {
@@ -1596,7 +1805,8 @@ test("owner landing on their own terrain does not create pending rent", () => {
         connected: true
       }
     ],
-    spectators: []
+    spectators: [],
+    turn_deadline_at: null
   };
 
   const result = rules.handleCommand(
@@ -1626,10 +1836,10 @@ test("player can order owned terrain development and pays importer commission", 
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -1671,6 +1881,7 @@ test("player can order owned terrain development and pays importer commission", 
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
 
@@ -1737,7 +1948,7 @@ test("custom-ticket development preserves the remainder after importer commissio
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
-    room_buy_in_eva: 0.01,
+    ticket_eva: 0.01,
     entry_fee_tier: "custom",
     ticket_micro: 10_000,
     player_starting_balance_micro: 8_000,
@@ -1782,6 +1993,7 @@ test("custom-ticket development preserves the remainder after importer commissio
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
 
@@ -1820,10 +2032,10 @@ test("player can still order owned terrain development without importer ownershi
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -1860,6 +2072,7 @@ test("player can still order owned terrain development without importer ownershi
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
 
@@ -1903,10 +2116,10 @@ test("owning both importers raises development commission to 20 percent", () => 
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -1952,6 +2165,7 @@ test("owning both importers raises development commission to 20 percent", () => 
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
 
@@ -2019,10 +2233,10 @@ test("paid development orders are delivered automatically when the owner turn st
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -2042,15 +2256,15 @@ test("paid development orders are delivered automatically when the owner turn st
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_3",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -2077,6 +2291,7 @@ test("paid development orders are delivered automatically when the owner turn st
     next_development_order_index: 2,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = {
@@ -2103,7 +2318,8 @@ test("paid development orders are delivered automatically when the owner turn st
         connected: true
       }
     ],
-    spectators: []
+    spectators: [],
+    turn_deadline_at: null
   };
 
   const result = rules.handleCommand(
@@ -2159,10 +2375,10 @@ test("delivered terrain development increases future rent", () => {
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -2175,15 +2391,15 @@ test("delivered terrain development increases future rent", () => {
         player_id: "player_1",
         position: 7,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -2206,6 +2422,7 @@ test("delivered terrain development increases future rent", () => {
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = activeContext(1);
@@ -2234,10 +2451,10 @@ test("special property rent bonuses increase future rent", () => {
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -2250,15 +2467,15 @@ test("special property rent bonuses increase future rent", () => {
         player_id: "player_1",
         position: 7,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -2298,6 +2515,7 @@ test("special property rent bonuses increase future rent", () => {
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = activeContext(1);
@@ -2326,10 +2544,10 @@ test("owning all city terrain at level 5 doubles rent", () => {
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -2342,15 +2560,15 @@ test("owning all city terrain at level 5 doubles rent", () => {
         player_id: "player_1",
         position: 7,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -2403,6 +2621,7 @@ test("owning all city terrain at level 5 doubles rent", () => {
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = activeContext(1);
@@ -2431,10 +2650,10 @@ test("special rent bonuses stack with full city level 5 monopoly", () => {
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -2447,15 +2666,15 @@ test("special rent bonuses stack with full city level 5 monopoly", () => {
         player_id: "player_1",
         position: 7,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -2517,6 +2736,7 @@ test("special rent bonuses stack with full city level 5 monopoly", () => {
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = activeContext(1);
@@ -2558,7 +2778,8 @@ function activeContext(revision: number): MatchContext {
         connected: true
       }
     ],
-    spectators: []
+    spectators: [],
+    turn_deadline_at: null
   };
 }
 
@@ -2567,10 +2788,10 @@ function stateReadyToRollAt(position: number, random_seed: string): EvanopolisMa
     match_id: "demo",
     random_seed,
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -2583,15 +2804,15 @@ function stateReadyToRollAt(position: number, random_seed: string): EvanopolisMa
         player_id: "player_1",
         position,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -2602,13 +2823,14 @@ function stateReadyToRollAt(position: number, random_seed: string): EvanopolisMa
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
 }
 
-test("turn timeout advances an unrolled turn without changing player assets", () => {
+test("turn timeout automatically rolls before advancing an unplayed turn", () => {
   const rules = new EvanopolisRulesAdapter();
-  const state = stateReadyToRollAt(0, "turn-timeout");
+  const state = stateReadyToRollAt(0, seedForRolls([[3, 4]]));
   const result = rules.handleTurnTimeout(state);
 
   assert.equal(result.accepted, true);
@@ -2616,9 +2838,41 @@ test("turn timeout advances an unrolled turn without changing player assets", ()
     return;
   }
   assert.equal(result.state.active_player_index, 1);
-  assert.deepEqual(result.state.players, state.players);
-  assert.equal(result.events?.some((event) => event.type === "turn_timed_out"), true);
-  assert.equal(result.events?.some((event) => event.type === "turn_ended"), true);
+  assert.notEqual(result.state.players[0]?.position, state.players[0]?.position);
+  assert.equal(result.state.players[0]?.eva_balance_micro, state.players[0]?.eva_balance_micro);
+  assert.deepEqual(result.events?.map((event) => event.type), [
+    "turn_timed_out",
+    "dice_rolled",
+    "turn_ended"
+  ]);
+});
+
+test("automatic timeout roll resolves landing rent before advancing", () => {
+  const rules = new EvanopolisRulesAdapter();
+  const state: EvanopolisMatchState = {
+    ...stateReadyToRollAt(0, seedForRolls([[3, 4]])),
+    terrain_ownership: [{
+      space_id: "terrain_asuncion_1",
+      owner_player_id: "player_2"
+    }]
+  };
+
+  const result = rules.handleTurnTimeout(state);
+
+  assert.equal(result.accepted, true);
+  if (!result.accepted) {
+    return;
+  }
+  assert.equal(result.state.active_player_index, 1);
+  assert.equal(result.state.players[0]?.position, 7);
+  assert.equal(result.state.players[0]?.eva_balance_micro, 49_000_000);
+  assert.equal(result.state.players[1]?.eva_balance_micro, 51_000_000);
+  assert.deepEqual(result.events?.map((event) => event.type), [
+    "turn_timed_out",
+    "dice_rolled",
+    "rent_paid",
+    "turn_ended"
+  ]);
 });
 
 test("turn timeout pays an affordable pending rent before advancing", () => {
@@ -2769,10 +3023,10 @@ test("ending a turn skips players who are game over", () => {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
-    room_buy_in_eva: EvanopolisStartingBalanceEva,
-    entry_fee_tier: null,
-    ticket_micro: LegacyStartingBalanceMicro,
-    player_starting_balance_micro: LegacyStartingBalanceMicro,
+    ticket_eva: RawTestStartingBalanceEva,
+    entry_fee_tier: "custom",
+    ticket_micro: RawTestStartingBalanceMicro,
+    player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
@@ -2785,8 +3039,8 @@ test("ending a turn skips players who are game over", () => {
         player_id: "player_1",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       },
       {
         player_id: "player_2",
@@ -2799,8 +3053,8 @@ test("ending a turn skips players who are game over", () => {
         player_id: "player_3",
         position: 0,
         status: "active",
-        eva_balance: EvanopolisStartingBalanceEva,
-        eva_balance_micro: evaMicroFromDecimal(String(EvanopolisStartingBalanceEva))
+        eva_balance: RawTestStartingBalanceEva,
+        eva_balance_micro: evaMicroFromDecimal(String(RawTestStartingBalanceEva))
       }
     ],
     card_decks: [],
@@ -2811,6 +3065,7 @@ test("ending a turn skips players who are game over", () => {
     next_development_order_index: 1,
     pending_rent: null,
     pending_card_resolution: null,
+    jailed_player_ids: [],
     dice: null
   };
   const context: MatchContext = {
@@ -2837,7 +3092,8 @@ test("ending a turn skips players who are game over", () => {
         connected: true
       }
     ],
-    spectators: []
+    spectators: [],
+    turn_deadline_at: null
   };
 
   const result = rules.handleCommand(

@@ -1,15 +1,21 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { EvanopolisRulesAdapter, EvanopolisStartingBalanceEva, MatchRegistry } from "../../src/index.js";
+import { EvanopolisRulesAdapter, MatchRegistry } from "../../src/index.js";
 import type { EvanopolisDefinition, EvanopolisMatchState, EvanopolisSnapshot } from "../../src/index.js";
+
+const AverageStartingBalanceEva = 0.4;
+const RawTestStartingBalanceEva = 50;
 
 function createMatch() {
   const registry = new MatchRegistry<EvanopolisMatchState, EvanopolisSnapshot, EvanopolisDefinition>({
     player_count: 3,
     rules: new EvanopolisRulesAdapter()
   });
-  return registry.getOrCreate("demo");
+  return registry.getOrCreate("demo", 3, {
+    entry_fee_tier: "custom",
+    ticket_micro: 62_500_000
+  });
 }
 
 test("server seeds are unpredictable and remain private until the match finishes", () => {
@@ -21,7 +27,8 @@ test("server seeds are unpredictable and remain private until the match finishes
     phase: "active" as const,
     revision: 0,
     players: [],
-    spectators: []
+    spectators: [],
+    turn_deadline_at: null
   };
   const finished_context = { ...active_context, phase: "finished" as const };
   const definition = rules.buildPublicDefinition(first_state);
@@ -45,22 +52,24 @@ test("server seeds are unpredictable and remain private until the match finishes
   assert.equal("random_seed" in active_snapshot, false);
 });
 
-test("evanopolis custom room buy-in sets starting player balances", () => {
+test("free play defaults to the finite average economy", () => {
   const registry = new MatchRegistry<EvanopolisMatchState, EvanopolisSnapshot, EvanopolisDefinition>({
     player_count: 2,
     rules: new EvanopolisRulesAdapter()
   });
-  const match = registry.getOrCreate("small-buy-in", 2, { room_buy_in_eva: 3 });
+  const match = registry.getOrCreate("average-free-play", 2);
   const client_a = match.join("client-a");
 
   assert.match(client_a.definition.random_seed_commitment, /^[0-9a-f]{64}$/);
   assert.equal(client_a.snapshot.random_seed_commitment, client_a.definition.random_seed_commitment);
   assert.equal(client_a.snapshot.random_seed_reveal, undefined);
   assert.equal(client_a.snapshot.dice_roll_count, 0);
-  assert.equal(client_a.definition.room_buy_in_eva, 3);
-  assert.equal(client_a.snapshot.room_buy_in_eva, 3);
-  assert.equal(client_a.snapshot.players[0]?.eva_balance, 3);
-  assert.equal(client_a.snapshot.players[1]?.eva_balance, 3);
+  assert.equal(client_a.definition.entry_fee_tier, "average");
+  assert.equal(client_a.definition.ticket_eva, 0.5);
+  assert.equal(client_a.snapshot.ticket_eva, 0.5);
+  assert.equal(client_a.snapshot.players[0]?.eva_balance, 0.4);
+  assert.equal(client_a.snapshot.players[1]?.eva_balance, 0.4);
+  assert.equal(client_a.snapshot.bank_reserve_micro, 100_000);
 });
 
 test("paid economy profile publishes exact micro-EVA allocations", () => {
@@ -69,7 +78,7 @@ test("paid economy profile publishes exact micro-EVA allocations", () => {
     rules: new EvanopolisRulesAdapter()
   });
   const match = registry.getOrCreate("average-paid-room", 4, {
-    room_buy_in_eva: 0.5,
+    ticket_eva: 0.5,
     entry_fee_tier: "average",
     ticket_micro: 500_000
   });
@@ -103,7 +112,7 @@ test("paid economy profile rejects a mismatched ticket amount", () => {
   const rules = new EvanopolisRulesAdapter();
   assert.throws(
     () => rules.createInitialState("mismatched-paid-room", 2, {
-      room_buy_in_eva: 0.5,
+      ticket_eva: 0.5,
       entry_fee_tier: "average",
       ticket_micro: 100_000
     }),
@@ -114,7 +123,7 @@ test("paid economy profile rejects a mismatched ticket amount", () => {
 test("custom paid economy takes its ticket from the room", () => {
   const rules = new EvanopolisRulesAdapter();
   const state = rules.createInitialState("custom-paid-room", 6, {
-    room_buy_in_eva: 2.5,
+    ticket_eva: 2.5,
     entry_fee_tier: "custom",
     ticket_micro: 2_500_000
   });
@@ -126,7 +135,7 @@ test("custom paid economy takes its ticket from the room", () => {
   assert.equal(state.players.length, 6);
   assert.throws(
     () => rules.createInitialState("custom-paid-room-without-ticket", 2, {
-      room_buy_in_eva: 2.5,
+      ticket_eva: 2.5,
       entry_fee_tier: "custom"
     }),
     /Invalid custom ticket amount/
@@ -144,11 +153,11 @@ test("evanopolis snapshot includes expected render fields", () => {
   assert.equal(waiting_snapshot.players[0]?.joined, true);
   assert.equal(waiting_snapshot.players[0]?.connected, true);
   assert.equal(waiting_snapshot.players[0]?.status, "active");
-  assert.equal(waiting_snapshot.players[0]?.eva_balance, EvanopolisStartingBalanceEva);
+  assert.equal(waiting_snapshot.players[0]?.eva_balance, RawTestStartingBalanceEva);
   assert.equal(waiting_snapshot.players[2]?.joined, false);
   assert.equal(waiting_snapshot.players[2]?.connected, false);
   assert.equal(waiting_snapshot.players[2]?.status, "active");
-  assert.equal(waiting_snapshot.players[2]?.eva_balance, EvanopolisStartingBalanceEva);
+  assert.equal(waiting_snapshot.players[2]?.eva_balance, RawTestStartingBalanceEva);
   assert.deepEqual(waiting_snapshot.available_actions, []);
   assert.deepEqual(waiting_snapshot.recent_events, []);
 
@@ -166,7 +175,7 @@ test("evanopolis snapshot includes expected render fields", () => {
   assert.equal(client_c.snapshot.players[0]?.joined, true);
   assert.equal(client_c.snapshot.players[0]?.connected, true);
   assert.equal(client_c.snapshot.players[0]?.status, "active");
-  assert.equal(client_c.snapshot.players[0]?.eva_balance, EvanopolisStartingBalanceEva);
+  assert.equal(client_c.snapshot.players[0]?.eva_balance, RawTestStartingBalanceEva);
   assert.equal(client_c.snapshot.spectators.length, 0);
   assert.deepEqual(client_c.snapshot.terrain_ownership, []);
   assert.deepEqual(client_c.snapshot.special_property_ownership, []);

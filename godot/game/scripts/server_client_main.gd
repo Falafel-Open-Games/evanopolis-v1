@@ -146,11 +146,10 @@ func _ready() -> void:
     _setup_web_visibility_listener()
     config = GameServerConfigScript.new()
     config.load_from_launch_context()
-    print("Evanopolis client config: match=%s client=%s player_count=%d buy_in=%d server=%s auto_join=%s debug_overlay=%s" % [
+    print("Evanopolis client config: match=%s client=%s player_count=%d server=%s auto_join=%s debug_overlay=%s" % [
         config.match_id,
         config.client_id,
         config.player_count,
-        config.room_buy_in_eva,
         config.server_url,
         str(config.auto_join),
         str(config.debug_overlay)
@@ -474,20 +473,17 @@ func _on_server_connected() -> void:
         return
 
     has_sent_join = true
-    print("Evanopolis client joining match: mode=%s match=%s client=%s player_count=%d buy_in=%d seed=%s" % [
+    print("Evanopolis client joining match: mode=%s match=%s client=%s player_count=%d seed=%s" % [
         config.launch_mode,
         config.match_id,
         config.client_id,
         config.player_count,
-        config.room_buy_in_eva,
         config.random_seed
     ])
     game_server_client.join_match(
         config.match_id,
         config.client_id,
         config.player_count,
-        config.room_buy_in_eva,
-        config.entry_fee_tier,
         config.random_seed,
         config.launch_mode,
         config.auth_token
@@ -805,6 +801,19 @@ func _event_history_text(event_dictionary: Dictionary) -> String:
             _player_label(str(event_dictionary.get("owner_player_id", ""))).to_upper(),
             _space_label(str(event_dictionary.get("space_id", ""))).to_upper(),
         ]
+    if event_type == "emergency_liquidation_completed":
+        var development_count: int = int(event_dictionary.get("development_count", 0))
+        var property_count: int = int(event_dictionary.get("property_count", 0))
+        var sold_parts: Array[String] = []
+        if development_count > 0:
+            sold_parts.append("%d %s" % [development_count, "development" if development_count == 1 else "developments"])
+        if property_count > 0:
+            sold_parts.append("%d %s" % [property_count, "property" if property_count == 1 else "properties"])
+        return "%s liquidated %s to cover a %s EVA debt" % [
+            _player_label(str(event_dictionary.get("player_id", ""))).to_upper(),
+            " and ".join(sold_parts),
+            EvaMoney.format_micro(EvaMoney.required_micro(event_dictionary, "obligation_micro")),
+        ]
     if event_type == "player_jailed":
         return "%s landed in JAIL and will skip a turn" % _player_label(str(event_dictionary.get("player_id", ""))).to_upper()
     if event_type == "jail_sentence_served":
@@ -903,6 +912,7 @@ func _is_replayable_toast_event(event_dictionary: Dictionary) -> bool:
         "property_purchased",
         "special_property_purchased",
         "development_order_delivered",
+        "emergency_liquidation_completed",
         "rent_paid",
         "player_jailed",
         "jail_sentence_served",
@@ -1236,6 +1246,8 @@ func _show_toast_for_event(event_dictionary: Dictionary, replay: bool = false) -
         _show_development_order_delivered_toast(event_dictionary)
     elif event_type == "development_delivery_summary":
         _show_development_delivery_summary_toast(event_dictionary)
+    elif event_type == "emergency_liquidation_completed":
+        toast_presenter.call("show", _event_history_text(event_dictionary))
     elif event_type == "rent_paid":
         _show_rent_paid_toast(event_dictionary, replay)
     elif event_type == "player_jailed":

@@ -67,8 +67,7 @@ To join a match, the client sends:
   "type": "join_match",
   "match_id": "demo",
   "client_id": "browser-1234",
-  "player_count": 2,
-  "entry_fee_tier": "average"
+  "player_count": 2
 }
 ```
 
@@ -76,34 +75,21 @@ To join a match, the client sends:
 match, it fixes the match size. Supported values are `2` through `6`. If it
 is omitted, the server uses the default free-play size of `3`.
 
-`room_buy_in_eva` is optional. If present on the first successful join for a
-match, it fixes the match buy-in and starting player balance. Supported values
-are integer EVA amounts from `1` through `1000`. If omitted, the server uses the
-default room buy-in of `50 EVA`.
-
-Free-play joins may instead provide `entry_fee_tier` as `cheap`, `average`, or
-`deluxe`. The server then applies the same exact scaled economy profile used by
-paid rooms, including its player, jackpot, and bank allocations. It is mutually
-exclusive with the legacy `room_buy_in_eva` option. The player-facing free entry
-flow selects `average`; the legacy integer option remains available to the
-development launcher.
+Free-play joins always use the finite `average` economy, including its player,
+jackpot, and bank allocations. Clients cannot override `ticket_eva` or
+`entry_fee_tier`; attempts are rejected with `free_play_economy_is_fixed`.
 
 Paid rooms take their tier from Rooms API, which may also be `custom`. A custom
 room's ticket is its `entry_fee_amount` (0.01 to 1000 EVA, whole cents), and
 the economy profile is derived from that ticket with the same 80/10/10 split.
 Free-play joins cannot request `custom`.
 
-Important launch note: first-join `player_count` and `room_buy_in_eva` are
-temporary development/debug affordances. Before launch, room settings must be
-created and validated through an explicit Rooms API or equivalent stricter
-bootstrap flow. Production gameplay must not rely on URL/query-provided room
-settings or on the first joining client being authoritative for room
-configuration.
+`player_count` remains a free-play development affordance. Paid room size and
+economy always come from trusted Rooms API metadata.
 
-Once a match exists, reconnects and later joins may omit the room options or
-repeat the existing values. Different values are rejected with
-`player_count_mismatch`, `room_buy_in_mismatch`, or
-`entry_fee_tier_mismatch`.
+Once a match exists, reconnects and later joins may omit `player_count` or
+repeat the existing value. A different value is rejected with
+`player_count_mismatch`.
 
 The server replies:
 
@@ -336,11 +322,14 @@ Commands, disconnects, and reconnects do not pause or restart it; only a change
 of active player creates a fresh deadline. A server restart therefore does not
 grant additional turn time.
 
-At expiry the server emits `turn_timed_out`. It declines any optional purchase,
-automatically resolves affordable rent or card obligations through the same
-rules as an explicit player action, and applies the normal game-over outcome if
-the obligation is unaffordable. If the match continues, `turn_ended` carries
-`reason: "turn_timeout"` and the next active player receives a fresh deadline.
+At expiry the server emits `turn_timed_out`. If the active player has not rolled
+and is not serving a Jail sentence, the server performs a normal deterministic
+roll and resolves the resulting landing. It declines any optional purchase and
+resolves mandatory rent or card obligations through the same liquidation and
+bankruptcy rules as an explicit player action. A jailed player serves the
+required sentence instead of rolling. If the match continues, `turn_ended`
+carries `reason: "turn_timeout"` and the next active player receives a fresh
+deadline. V1 applies no additional timeout fine.
 
 ## Rejections
 
@@ -362,7 +351,7 @@ Known reasons include:
 - `invalid_command_type`
 - `invalid_seen_revision`
 - `invalid_payload`
-- `invalid_room_buy_in`
+- `free_play_economy_is_fixed`
 - `client_not_joined`
 - `session_command_mismatch`
 - `stale_revision`
@@ -372,7 +361,7 @@ Known reasons include:
   `turn_already_rolled`, `roll_required`, `space_not_purchasable`,
   `property_already_owned`, `rent_payment_required`, `rent_not_due`,
   `insufficient_eva`, `rent_can_be_paid`, `player_game_over`,
-  `player_count_mismatch`, `room_buy_in_mismatch`, and `unknown_command`
+  `player_count_mismatch`, and `unknown_command`
 
 The list will grow as core hardening and game rules grow. Clients should display
 unknown reasons in debug tooling and handle them as rejected commands.

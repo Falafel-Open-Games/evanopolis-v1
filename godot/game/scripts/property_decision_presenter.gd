@@ -56,10 +56,16 @@ func _build_terrain_panel_state(view_model: Variant, space: Dictionary, space_id
                 _build_rent_due_panel_data(view_model, space, pending_rent, language),
                 view_model
             )
-        if view_model.has_action("request_accept_game_over"):
+        if view_model.has_action("request_resolve_insolvency"):
             return _visible_state(
-                "request_accept_game_over",
+                "request_resolve_insolvency",
                 _build_unaffordable_rent_panel_data(view_model, space, pending_rent, language),
+                view_model
+            )
+        if view_model.has_action("request_declare_bankruptcy"):
+            return _visible_state(
+                "request_declare_bankruptcy",
+                _build_bankruptcy_rent_panel_data(view_model, space, pending_rent, language),
                 view_model
             )
 
@@ -287,12 +293,20 @@ func _build_unaffordable_rent_panel_data(view_model: Variant, space: Dictionary,
     var owner_player_id: String = str(pending_rent.get("owner_player_id", ""))
     var terrain_label: String = _localized_label(space, language)
     var rent_multiplier: int = _rent_multiplier_for_player(view_model, owner_player_id, space)
+    var rent_micro: int = EvaMoney.required_micro(pending_rent, "rent_micro")
+    var balance_micro: int = view_model.get_local_player_eva_balance_micro()
+    var shortfall_micro: int = rent_micro - balance_micro
+    assert(shortfall_micro > 0)
     return {
         "title": terrain_label.to_upper(),
-        "kind": "Terrain",
+        "kind": "Rent due: %s EVA · Shortfall: %s EVA" % [
+            EvaMoney.format_micro(rent_micro),
+            EvaMoney.format_micro(shortfall_micro),
+        ],
         "status": "Owned by %s" % _player_label(owner_player_id),
-        "price": "Game over",
-        "primary_action": "ACCEPT",
+        "price": "Insufficient balance",
+        "price_font_size": 26,
+        "primary_action": "RESOLVE DEBT",
         "secondary_action_visible": false,
         "region_color": _accent_color_for_space(space),
         "status_color": _player_color_for_id(owner_player_id),
@@ -301,9 +315,17 @@ func _build_unaffordable_rent_panel_data(view_model: Variant, space: Dictionary,
             view_model,
             owner_player_id,
             space,
-            "Rent: %s EVA · insufficient balance" % EvaMoney.format_micro(EvaMoney.required_micro(pending_rent, "rent_micro"))
+            "Assets will be liquidated automatically if they can cover the rent: %s EVA" % EvaMoney.format_micro(rent_micro)
         ),
     }
+
+
+func _build_bankruptcy_rent_panel_data(view_model: Variant, space: Dictionary, pending_rent: Dictionary, language: String) -> Dictionary:
+    var data: Dictionary = _build_unaffordable_rent_panel_data(view_model, space, pending_rent, language)
+    data["price"] = "Bankruptcy"
+    data["primary_action"] = "DECLARE BANKRUPTCY"
+    data["details_note"] = "Even liquidating every asset cannot cover this rent."
+    return data
 
 
 func _build_rent_paid_panel_data(view_model: Variant, space: Dictionary, owner_player_id: String, language: String) -> Dictionary:

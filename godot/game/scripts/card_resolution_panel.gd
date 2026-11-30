@@ -84,9 +84,9 @@ func set_sample_game_over() -> void:
         "deck_id": "destiny",
         "deck_label": "DESTINO",
         "title": "Operating Tax",
-        "body": "The payment is larger than your available EVA balance.",
+        "body": "Your assets will be liquidated automatically if they can cover this payment.",
         "effect_text": "INSUFFICIENT EVA",
-        "primary_action": "ACCEPT GAME OVER",
+        "primary_action": "RESOLVE DEBT",
         "danger": true,
         "icon": preload("res://assets/noun-illuminati-6660364-white.svg"),
     })

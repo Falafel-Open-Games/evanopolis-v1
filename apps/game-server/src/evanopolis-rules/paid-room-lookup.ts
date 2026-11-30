@@ -11,6 +11,7 @@ export interface PaidRoomRecord {
   readonly entry_fee_amount: string;
   readonly player_count: number;
   readonly created_at: string;
+  readonly expires_at: string;
 }
 
 export async function lookupPaidRoom(
@@ -70,6 +71,9 @@ function parsePaidRoomRecord(value: unknown): PaidRoomRecord | string {
     || !/^[0-9]+$/.test(record.entry_fee_amount)
     || !isPlayerCount(record.player_count)
     || typeof record.created_at !== "string"
+    || Number.isNaN(Date.parse(record.created_at))
+    || typeof record.expires_at !== "string"
+    || Number.isNaN(Date.parse(record.expires_at))
   ) {
     return "invalid_room_response";
   }
@@ -80,7 +84,8 @@ function parsePaidRoomRecord(value: unknown): PaidRoomRecord | string {
     entry_fee_tier: record.entry_fee_tier,
     entry_fee_amount: record.entry_fee_amount,
     player_count: record.player_count,
-    created_at: record.created_at
+    created_at: record.created_at,
+    expires_at: record.expires_at
   };
 }
 

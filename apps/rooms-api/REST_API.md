@@ -122,9 +122,8 @@ Success response:
 creator wallet address.
 
 `expires_at` prevents new paid-seat reservations after that time. It does not
-terminate a match that has already started. Legacy room records created before
-this field was introduced remain readable; reservation consumers derive the
-same 24-hour lifetime from `created_at` during migration.
+terminate a match that has already started. It is required on every room
+record; incompatible persisted records are rejected during loading.
 
 Errors:
 

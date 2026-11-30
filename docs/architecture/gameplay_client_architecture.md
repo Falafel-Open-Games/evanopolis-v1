@@ -153,13 +153,12 @@ Current terrain panel modes:
 - Terrain owned by another player after rent payment: status `Owned by Player
   N`, headline `Rent paid`, owner-colored status dot, primary action `END
   TURN`, secondary action hidden.
-- Terrain owned by another player with unaffordable rent: headline `Game over`,
-  owner-colored status dot, primary action `ACCEPT`, secondary action hidden.
-  Pressing ACCEPT sends `request_accept_game_over`. The server clears
-  `pending_rent`, transfers the eliminated player's remaining EVA and owned
-  properties to the rent owner, marks the player `game_over`, and advances to
-  the next active player. The client presents `player_eliminated` as a turn
-  transition and focuses the next active player.
+- Terrain owned by another player with unaffordable rent: the server preflights
+  the portfolio. Recoverable debt shows `Insufficient balance` and `RESOLVE
+  DEBT`, sending `request_resolve_insolvency`. Unrecoverable debt shows
+  `Bankruptcy` and `DECLARE BANKRUPTCY`, sending
+  `request_declare_bankruptcy`. The client shows one compact liquidation
+  summary or presents `player_eliminated` as a turn transition.
 - Terrain owned by the local active player: headline `Your terrain`, base-rent
   status line, owner-colored status dot, primary action `END TURN`, secondary
   action hidden. No extra acknowledgement command is introduced.

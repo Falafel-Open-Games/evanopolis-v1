@@ -40,7 +40,7 @@ Present in `evanopolis-v1`:
   public invite lookup, and optional JSON-file persistence.
 - Temporary first-join room options:
   - `player_count`
-  - `room_buy_in_eva`
+  - `ticket_eva`
   - optional debug `random_seed`
 - Schema docs already warn that first-join configuration is temporary and must
   move behind a stricter room creation flow before launch.

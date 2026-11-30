@@ -1,7 +1,7 @@
 import type { MatchPhase, PlayerSeat, RevisionedMatchEvent, RulesInitialStateOptions, SpectatorSeat } from "./types.js";
 
 export interface PersistedMatch<State> {
-  readonly format_version: 1;
+  readonly format_version: 2;
   readonly match_id: string;
   readonly join_mode: "free_play" | "paid_room";
   readonly player_count: number;
@@ -12,7 +12,7 @@ export interface PersistedMatch<State> {
   readonly players: readonly PlayerSeat[];
   readonly spectators: readonly SpectatorSeat[];
   readonly recent_events: readonly RevisionedMatchEvent[];
-  readonly turn_deadline_at?: string | null;
+  readonly turn_deadline_at: string | null;
 }
 
 export interface MatchPersistence<State> {

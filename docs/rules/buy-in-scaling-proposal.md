@@ -328,7 +328,7 @@ precision to explain every balance change.
 - Reconnecting players recover the existing match scale; they cannot change it
   by reconnecting with another tier.
 
-## Migration and Compatibility
+## Current V1 Contract
 
 The coordinated migration is complete for player-facing paid and free rooms:
 
@@ -339,15 +339,13 @@ The coordinated migration is complete for player-facing paid and free rooms:
 - protocol fields and Godot display formatting;
 - fixtures and tests that previously assumed the 50-EVA economy.
 
-The server now hydrates paid tiers from trusted room metadata, player-facing
-free play defaults to the Average profile, and the protocol and Godot client
-exchange exact micro-EVA integers. The development launcher retains an
-explicit legacy integer-buy-in path for isolated rule testing; it is not the
-player-facing room flow.
+The server now hydrates paid tiers from trusted room metadata, all free play
+uses the finite Average profile, and the protocol and Godot client exchange
+exact micro-EVA integers. No client-controlled fallback economy remains.
 
-Existing saved or active matches must retain the economy under which they were
-created. V1 is a clean beta rollout and does not preserve active matches created
-under an older economy.
+Persisted matches use format version 2. Records from previous beta formats are
+rejected rather than hydrated or converted. V1 is a clean rollout and does not
+preserve active matches created under a superseded economy.
 
 ## Implementation and Remaining Acceptance Criteria
 

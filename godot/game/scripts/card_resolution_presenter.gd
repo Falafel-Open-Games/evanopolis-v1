@@ -27,8 +27,13 @@ func build_panel_state(view_model: Variant, presentation_busy: bool, language: S
     if view_model.has_action("request_resolve_card"):
         return _visible_state("request_resolve_card", _build_card_panel_data(view_model, pending_card, false, language))
 
-    if view_model.has_action("request_accept_game_over"):
-        return _visible_state("request_accept_game_over", _build_card_panel_data(view_model, pending_card, true, language))
+    if view_model.has_action("request_resolve_insolvency"):
+        return _visible_state("request_resolve_insolvency", _build_card_panel_data(view_model, pending_card, true, language))
+
+    if view_model.has_action("request_declare_bankruptcy"):
+        var data: Dictionary = _build_card_panel_data(view_model, pending_card, true, language)
+        data["primary_action"] = "DECLARE BANKRUPTCY"
+        return _visible_state("request_declare_bankruptcy", data)
 
     return _hidden_state()
 
@@ -79,7 +84,7 @@ func _build_card_panel_data(view_model: Variant, pending_card: Dictionary, dange
         "title": _card_title(deck_id, language),
         "body": _card_body(view_model, deck_id, card_id, amount_micro, danger, language),
         "effect_text": effect_text,
-        "primary_action": "ACCEPT GAME OVER" if danger else "APPLY CARD",
+        "primary_action": "RESOLVE DEBT" if danger else "APPLY CARD",
         "danger": danger,
         "icon": LuckCardIcon if deck_id == "luck" else DestinyCardIcon,
     }

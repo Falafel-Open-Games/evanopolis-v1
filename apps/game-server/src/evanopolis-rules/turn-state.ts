@@ -9,6 +9,7 @@ import { canOrderAnyDevelopment as playerCanOrderAnyDevelopment } from "./develo
 import type { EvanopolisMatchState, EvanopolisPlayerState } from "./evanopolis-state.js";
 import { ownerForSpace, ownerForSpecialProperty } from "./economy.js";
 import { canAffordCardEffect } from "./player-ledger.js";
+import { canEmergencyLiquidationCover } from "./emergency-liquidation.js";
 
 const SalidaPassRewardEva = 2;
 const SalidaExactLandingRewardEva = 3;
@@ -42,7 +43,10 @@ export function availableActions(
   if (state.has_rolled_current_turn) {
     if (state.pending_card_resolution?.player_id === active_player.player_id) {
       if (!canAffordCardEffect(active_player, state.pending_card_resolution)) {
-        return ["request_accept_game_over"];
+        const obligation_micro = Math.abs(state.pending_card_resolution.effect.amount_micro);
+        return [canEmergencyLiquidationCover(state, active_player.player_id, obligation_micro)
+          ? "request_resolve_insolvency"
+          : "request_declare_bankruptcy"];
       }
       return ["request_resolve_card"];
     }
@@ -50,7 +54,9 @@ export function availableActions(
       if (active_player.eva_balance_micro >= state.pending_rent.rent_micro) {
         return ["request_pay_rent"];
       }
-      return ["request_accept_game_over"];
+      return [canEmergencyLiquidationCover(state, active_player.player_id, state.pending_rent.rent_micro)
+        ? "request_resolve_insolvency"
+        : "request_declare_bankruptcy"];
     }
 
     const actions: string[] = [];
@@ -88,11 +94,11 @@ export function winnerPlayerId(state: EvanopolisMatchState): string {
 }
 
 export function isPlayerJailed(state: EvanopolisMatchState, player_id: string): boolean {
-  return (state.jailed_player_ids ?? []).includes(player_id);
+  return state.jailed_player_ids.includes(player_id);
 }
 
 export function addJailedPlayer(state: EvanopolisMatchState, player_id: string): readonly string[] {
-  const jailed_player_ids = state.jailed_player_ids ?? [];
+  const jailed_player_ids = state.jailed_player_ids;
   if (jailed_player_ids.includes(player_id)) {
     return jailed_player_ids;
   }
@@ -101,7 +107,7 @@ export function addJailedPlayer(state: EvanopolisMatchState, player_id: string):
 }
 
 export function removeJailedPlayer(state: EvanopolisMatchState, player_id: string): readonly string[] {
-  return (state.jailed_player_ids ?? []).filter((jailed_player_id) => jailed_player_id !== player_id);
+  return state.jailed_player_ids.filter((jailed_player_id) => jailed_player_id !== player_id);
 }
 
 export function nextActivePlayerIndex(players: readonly EvanopolisPlayerState[], current_player_index: number): number {

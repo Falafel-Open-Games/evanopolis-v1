@@ -74,6 +74,7 @@ func _run() -> void:
     _test_player_jailed_event_shows_toast_for_other_players(server_client)
     _test_jail_sentence_served_event_shows_toast_for_other_players(server_client)
     _test_player_eliminated_event_shows_toast_for_all_players(server_client)
+    _test_emergency_liquidation_event_shows_compact_summary(server_client)
     _test_observer_card_closes_on_resolution(server_client)
     _test_observer_refresh_restores_post_landing_camera(server_client)
     _test_special_property_purchase_toast(server_client)
@@ -92,6 +93,7 @@ func _run() -> void:
     _test_partial_card_reward_shows_actual_and_nominal_amounts(server_client)
     _test_empty_bank_card_reward_shows_zero_payout(server_client)
     _test_paid_room_micro_eva_presentation(server_client)
+    _test_unaffordable_rent_shows_due_balance_and_shortfall(server_client)
 
     server_client.queue_free()
     await process_frame
@@ -109,6 +111,69 @@ func _test_micro_eva_rent_padding() -> void:
     _assert_equal(EvaMoney.fractional_digits(36_960), 5, "rent precision retains fifth decimal")
     _assert_equal(EvaMoney.format_micro_padded(13_200, 5), "0.01320", "rent formatter pads trailing zero")
     _assert_equal(EvaMoney.format_micro_padded(79_200, 5), "0.07920", "rent formatter aligns another row")
+
+
+func _test_unaffordable_rent_shows_due_balance_and_shortfall(server_client: Node) -> void:
+    _apply_snapshot_for_player(
+        server_client,
+        "player_1",
+        "player_1",
+        ["request_resolve_insolvency"],
+        0.0296,
+        null,
+        5001,
+        [],
+        7,
+        true
+    )
+    var view_model: Variant = server_client.get("view_model")
+    view_model.snapshot["terrain_ownership"] = [{
+        "space_id": "space_7",
+        "owner_player_id": "player_2",
+    }]
+    view_model.snapshot["pending_rent"] = {
+        "space_id": "space_7",
+        "payer_player_id": "player_1",
+        "owner_player_id": "player_2",
+        "rent_eva": 0.0308,
+        "rent_micro": 30_800,
+    }
+    server_client.call("_refresh_overlay")
+
+    var property_panel: Variant = server_client.get("property_decision_panel")
+    _assert_true(property_panel.visible, "unaffordable rent shows property panel")
+    _assert_equal(
+        _label_text(property_panel, "OuterMargin/DrawerRoot/DecisionColumn/DecisionHeader/TitleBlock/KindLabel"),
+        "Rent due: 0.0308 EVA · Shortfall: 0.0012 EVA",
+        "unaffordable rent explains the obligation and exact shortfall"
+    )
+    _assert_equal(
+        _label_text(property_panel, "OuterMargin/DrawerRoot/DecisionColumn/DecisionHeader/StatusPriceBlock/BalanceLabel"),
+        "Balance: 0.0296 EVA",
+        "unaffordable rent keeps the current balance visible"
+    )
+    var price_label: Label = property_panel.get_node(
+        "OuterMargin/DrawerRoot/DecisionColumn/DecisionHeader/StatusPriceBlock/PriceLabel"
+    ) as Label
+    assert(price_label != null)
+    _assert_equal(
+        price_label.get_theme_font_size("font_size"),
+        26,
+        "unaffordable balance label uses compact emphasis"
+    )
+
+    view_model.snapshot["available_actions"] = ["request_declare_bankruptcy"]
+    server_client.call("_refresh_overlay")
+    _assert_equal(
+        server_client.get("property_panel_primary_command"),
+        "request_declare_bankruptcy",
+        "unrecoverable rent chooses bankruptcy command"
+    )
+    _assert_equal(
+        _button_text(property_panel, "OuterMargin/DrawerRoot/DecisionColumn/Buttons/PrimaryButton"),
+        "DECLARE BANKRUPTCY",
+        "unrecoverable rent names the terminal outcome"
+    )
 
 
 func _test_snapshot_refresh_requests_current_revision(server_client: Node) -> void:
@@ -207,7 +272,7 @@ func _test_pending_card_shows_resolve_panel(server_client: Node) -> void:
 
 
 func _test_unaffordable_card_shows_game_over_panel(server_client: Node) -> void:
-    _apply_snapshot(server_client, ["request_accept_game_over"], 1, -2)
+    _apply_snapshot(server_client, ["request_resolve_insolvency"], 1, -2)
     server_client.call("_refresh_overlay")
 
     var card_panel: Variant = server_client.get("card_resolution_panel")
@@ -215,8 +280,8 @@ func _test_unaffordable_card_shows_game_over_panel(server_client: Node) -> void:
     _assert_true(card_panel.visible, "unaffordable card shows card panel")
     _assert_equal(
         server_client.get("card_panel_primary_command"),
-        "request_accept_game_over",
-        "unaffordable card chooses game-over command"
+        "request_resolve_insolvency",
+        "unaffordable card chooses insolvency-resolution command"
     )
     _assert_equal(
         _label_text(card_panel, "OuterMargin/Root/CopyColumn/EffectLabel"),
@@ -225,7 +290,7 @@ func _test_unaffordable_card_shows_game_over_panel(server_client: Node) -> void:
     )
     _assert_equal(
         _button_text(card_panel, "OuterMargin/Root/ActionColumn/PrimaryButton"),
-        "ACCEPT GAME OVER",
+        "RESOLVE DEBT",
         "unaffordable card button"
     )
 
@@ -1537,6 +1602,26 @@ func _test_player_eliminated_event_shows_toast_for_all_players(server_client: No
         _label_text(toast_panel, "ToastMargin/ToastLabel"),
         "PLAYER 1 is out of the game. Assets transfer to PLAYER 2",
         "game-over toast text"
+    )
+
+
+func _test_emergency_liquidation_event_shows_compact_summary(server_client: Node) -> void:
+    server_client.call("_show_toast_for_event", {
+        "type": "emergency_liquidation_completed",
+        "player_id": "player_2",
+        "obligation_micro": 800000,
+        "credited_micro": 900000,
+        "development_count": 3,
+        "property_count": 2,
+        "assets_liquidated_count": 5,
+    })
+
+    var toast_panel: PanelContainer = _toast_panel(server_client)
+    _assert_true(toast_panel.visible, "emergency-liquidation summary is visible")
+    _assert_equal(
+        _label_text(toast_panel, "ToastMargin/ToastLabel"),
+        "PLAYER 2 liquidated 3 developments and 2 properties to cover a 0.8 EVA debt",
+        "emergency-liquidation summary stays compact"
     )
 
 
