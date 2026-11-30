@@ -48,8 +48,8 @@ micro-EVA and produces one durable, idempotent settlement.
   card rewards or charges.
 - **Final prize pool:** the complete bank reserve remaining at game end, shared
   `50% / 30% / 20%` by the Top 3 or `60% / 40%` in a two-player match.
-- **Jackpot:** a match-funded prize with a draw when a player passes or lands
-  on Start. Its detailed rules are still awaiting approval.
+- **Jackpot:** a progressive match-funded pool with one automatic `1/6` draw
+  when a player passes or lands on Start.
 
 ## 3. Setup
 
@@ -342,15 +342,14 @@ Each pass or exact landing also earns one jackpot draw. The client has agreed
 that the jackpot prize comes from the match buy-ins and that the draw occurs
 inside the game with a roulette or comparable visual presentation.
 
-The playable build records the earned draw but does not yet run or pay a
-jackpot.
+The approved [V1 jackpot rule](jackpot-v1-decision.md) uses a six-segment
+roulette with one winning segment. A win transfers the complete current jackpot
+to the active player's spendable balance; a loss preserves it. Later
+contributions reopen the pool after a win, and an unawarded balance at game end
+transfers to the winner separately from the final prize fund.
 
-> **Decision required — jackpot**
->
-> Define the buy-in amount reserved for the jackpot, prize values or payout
-> table, odds, whether every draw pays, whether the jackpot changes after a win,
-> what happens to unused jackpot funds, and how jackpot funds remain separate
-> from the card reserve and final prize pool.
+The playable build records the earned draw but does not yet resolve, present,
+or pay the approved jackpot.
 
 ## 13. Purchases and Bank Distribution
 
@@ -479,7 +478,7 @@ Scope**, in the [delivery completion checklist](../delivery/completion-checklist
 - [x] Approve a single 90-second turn deadline and automatic timeout outcomes.
 - [x] Approve all card values and finite-bank reward behavior.
 - [x] Approve one-skipped-turn Jail behavior.
-- [ ] Approve jackpot funding, draw, payout, and leftover-fund behavior.
+- [x] Approve jackpot funding, draw, payout, and leftover-fund behavior.
 - [ ] Ratify purchase allocation, exact splitting, and commission ordering;
       define referral recipients and external burn execution.
 - [x] Approve automatic emergency liquidation and bankruptcy transfers,

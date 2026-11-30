@@ -361,9 +361,11 @@ When a player lands exactly on `Salida`:
 - gain `1 EVA` additional
 - total reward for exact landing after passing logic: `3 EVA`
 
-Open question:
-- The raw draft references jackpot spins, but jackpot mechanics themselves are
-  not defined.
+The approved V1 jackpot uses one automatic six-segment draw with a `1/6` chance
+to win the complete funded pool. A loss preserves the pool, later contributions
+reopen it after a win, and an unawarded balance at game end transfers to the
+winner. See
+[`docs/rules/jackpot-v1-decision.md`](../rules/jackpot-v1-decision.md).
 
 ## 14. Suerte and Destino
 
@@ -566,8 +568,7 @@ be implemented safely:
 4. When can players buy terrain upgrades and special properties?
 5. Who can buy equipment once importadora exists?
 6. How are importadora commissions accounted relative to bank purchase splits?
-7. What is the full jackpot mechanic?
-8. Are special-property bonuses active immediately and always-on?
+7. Are special-property bonuses active immediately and always-on?
 
 ## 22. Safe Implementation Guidance
 
@@ -583,7 +584,6 @@ Before the blocking questions are answered, only these areas are safe to start:
 Rules that should not be implemented yet as final behavior:
 - card systems
 - jail behavior
-- jackpot flow
 - buy-in scaling
 - special-property edge interactions
 
