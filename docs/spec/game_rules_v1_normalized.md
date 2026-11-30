@@ -545,9 +545,10 @@ Agreed V1 objective and endgame:
   finishes second, and the previous eliminated player finishes third
 - the top 3 receive prizes from the final prize pool
 
-Required missing definitions:
-- how prize pool is split among top 3
-- how the prize pool is distributed in a two-player match
+The approved V1 completion rule defines `50% / 30% / 20%` for matches with
+three or more players, `60% / 40%` for two-player matches, exact micro-EVA
+rounding, persistent elimination order, and idempotent final settlement. See
+[`docs/rules/v1-final-ranking-and-prize-settlement.md`](../rules/v1-final-ranking-and-prize-settlement.md).
 
 Current implementation status:
 - the winner and last-player-standing end are implemented
@@ -561,14 +562,12 @@ be implemented safely:
 
 1. What exactly do `Suerte` and `Destino` cards do?
 2. What exactly does `Carcel` do?
-3. How is the final prize pool divided among the top 3, including a two-player
-   match?
-4. What values scale with room buy-in?
-5. When can players buy terrain upgrades and special properties?
-6. Who can buy equipment once importadora exists?
-7. How are importadora commissions accounted relative to bank purchase splits?
-8. What is the full jackpot mechanic?
-9. Are special-property bonuses active immediately and always-on?
+3. What values scale with room buy-in?
+4. When can players buy terrain upgrades and special properties?
+5. Who can buy equipment once importadora exists?
+6. How are importadora commissions accounted relative to bank purchase splits?
+7. What is the full jackpot mechanic?
+8. Are special-property bonuses active immediately and always-on?
 
 ## 22. Safe Implementation Guidance
 
@@ -585,7 +584,6 @@ Rules that should not be implemented yet as final behavior:
 - card systems
 - jail behavior
 - jackpot flow
-- final-prize distribution
 - buy-in scaling
 - special-property edge interactions
 

@@ -27,10 +27,11 @@ reverse bankruptcy order: the last eliminated player finishes second, the
 previous eliminated player finishes third, and so on. The top three positions
 receive shares of the final prize pool.
 
-> **Decision required — prize distribution**
->
-> Agree how the final prize pool is divided among first, second, and third, and
-> how unused positions are handled in a two-player match.
+The approved
+[V1 final ranking and prize settlement rule](v1-final-ranking-and-prize-settlement.md)
+divides the final prize fund `50% / 30% / 20%` in matches with three or more
+players and `60% / 40%` in two-player matches. Allocation uses exact integer
+micro-EVA and produces one durable, idempotent settlement.
 
 ## 2. Game Concepts and Components
 
@@ -45,8 +46,8 @@ receive shares of the final prize pool.
   economic events.
 - **Bank:** the game economy that sells properties and equipment and settles
   card rewards or charges.
-- **Final prize pool:** a match fund shared by the top three finishers. Its
-  two-player distribution still requires approval.
+- **Final prize pool:** the complete bank reserve remaining at game end, shared
+  `50% / 30% / 20%` by the Top 3 or `60% / 40%` in a two-player match.
 - **Jackpot:** a match-funded prize with a draw when a player passes or lands
   on Start. Its detailed rules are still awaiting approval.
 
@@ -445,9 +446,12 @@ The ranking is assigned in reverse bankruptcy order. In a four-player match:
 3. The last eliminated player finishes second.
 4. The remaining active player finishes first.
 
-The top three receive shares of the final prize pool. The payout percentages
-and treatment of an unused third-place share in a two-player match remain
-undefined; see the prize-distribution decision in section 1.
+The complete remaining bank reserve becomes the final prize fund. Matches with
+three or more players award `50% / 30% / 20%` to first, second, and third.
+Two-player matches award `60% / 40%`. First place receives any indivisible
+micro-EVA remainder, so the complete fund is always allocated and the bank
+retains nothing. See the approved settlement rule in section 1 for persistence,
+presentation, and idempotency requirements.
 
 ## 16. Current Operational Limitations
 
@@ -469,7 +473,7 @@ Scope**, in the [delivery completion checklist](../delivery/completion-checklist
 
 - [x] Approve last-player-standing as the objective and reverse bankruptcy
   order as the final ranking.
-- [ ] Approve top-three prize percentages and two-player distribution.
+- [x] Approve top-three prize percentages and two-player distribution.
 - [ ] Ratify the implemented buy-in scaling and decide whether prepaid-credit
       admission is also required.
 - [x] Approve a single 90-second turn deadline and automatic timeout outcomes.
