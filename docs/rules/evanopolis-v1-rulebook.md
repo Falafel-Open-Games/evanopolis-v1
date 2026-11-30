@@ -123,18 +123,22 @@ are raw reference values and are scaled for the selected room tier.
 At the beginning of a normal turn, any development ordered by that player is
 delivered first. The player then completes these steps:
 
-1. Order development for any eligible terrain, if desired.
-2. Roll two dice.
-3. Move clockwise by the total rolled.
-4. Receive the Start reward if the move passes or lands on Start.
-5. Resolve the space where the pawn lands.
-6. Complete every mandatory action, such as paying rent or resolving a card.
-7. Optionally buy an available terrain or special property on that space.
-8. End the turn. The next active player then begins.
+1. Roll two dice.
+2. Move clockwise by the total rolled.
+3. Receive the Start reward if the move passes or lands on Start.
+4. Resolve the space where the pawn lands.
+5. Complete every mandatory action, such as paying rent or resolving a card.
+6. Optionally buy an available terrain or special property on that space.
+7. End the turn. The next active player then begins.
 
-Development can also be ordered during another player's turn. An active player
-may order before rolling, but cannot order during their own post-roll
-resolution.
+Development is a between-turn portfolio action. A player may place at most two
+pending development orders while another player is active, with at most one
+pending order per terrain when two or more owned terrain can still accept
+development. If only one owned terrain remains below level 5, both orders may
+target it. Both are paid immediately and delivered at the beginning of the
+ordering player's next turn. The player cannot order development during any
+phase of their own turn. A terrain therefore gains at most one level per round
+normally, or two levels when it is the player's only developable terrain.
 
 > **Approved V1 rule — 90-second turn timer**
 >

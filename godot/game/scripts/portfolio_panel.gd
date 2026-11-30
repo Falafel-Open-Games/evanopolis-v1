@@ -42,6 +42,10 @@ func set_portfolio_data(data: Dictionary) -> void:
     var items_value: Variant = data.get("items", [])
     assert(items_value is Array)
     order_available = bool(data.get("order_available", false))
+    unavailable_hint_label.text = str(data.get(
+        "unavailable_hint",
+        "No development orders available."
+    ))
     portfolio_items.clear()
     for item_value: Variant in items_value as Array:
         assert(item_value is Dictionary)

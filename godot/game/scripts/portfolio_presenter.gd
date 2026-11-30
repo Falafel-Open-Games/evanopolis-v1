@@ -32,8 +32,10 @@ func build_panel_data() -> Dictionary:
     var items: Array[Dictionary] = []
     var balance_micro: int = view_model.get_local_player_eva_balance_micro()
     var can_order_development: bool = view_model.has_action("request_order_development")
+    var pending_order_count: int = view_model.get_local_player_development_order_count()
     var owned_terrain_space_ids: Array[String] = view_model.get_local_player_owned_terrain_space_ids()
     owned_terrain_space_ids.sort_custom(_sort_space_ids_by_board_index)
+    var eligible_terrain_count: int = _eligible_terrain_count(owned_terrain_space_ids)
     for space_id: String in owned_terrain_space_ids:
         var space: Dictionary = view_model.get_space_definition_by_id(space_id)
         if space.is_empty():
@@ -47,6 +49,7 @@ func build_panel_data() -> Dictionary:
         var next_order_price: int = _portfolio_next_order_price(space, pending_level)
         var is_orderable: bool = (
             can_order_development
+            and (ordered_count == 0 or eligible_terrain_count == 1)
             and pending_level < 5
             and balance_micro >= next_order_price
         )
@@ -70,6 +73,8 @@ func build_panel_data() -> Dictionary:
             item["primary_action"] = "NEED %s EVA" % EvaMoney.format_micro(next_order_price)
         elif not can_order_development:
             item["primary_action"] = "ORDER UNAVAILABLE"
+        elif not is_orderable and ordered_count > 0:
+            item["primary_action"] = "ORDER ALREADY PENDING"
 
         items.append(item)
 
@@ -110,13 +115,51 @@ func build_panel_data() -> Dictionary:
         "balance_micro": balance_micro,
         "items": items,
         "order_available": can_order_development,
+        "unavailable_hint": _unavailable_hint(
+            pending_order_count,
+            eligible_terrain_count,
+            owned_terrain_space_ids.size()
+        ),
     }
+
+
+func _unavailable_hint(
+    pending_order_count: int,
+    eligible_terrain_count: int,
+    owned_terrain_count: int
+) -> String:
+    if view_model.is_local_active_player():
+        return "Development is available between turns."
+    if pending_order_count >= 2:
+        return "%d order%s pending · Delivered next turn." % [
+            pending_order_count,
+            "" if pending_order_count == 1 else "s",
+        ]
+    if pending_order_count == 1 and eligible_terrain_count > 0:
+        return "1 order pending · Insufficient EVA for another."
+    if pending_order_count == 1:
+        return "1 order pending · Delivered next turn."
+    if owned_terrain_count > 0 and eligible_terrain_count == 0:
+        return "All owned terrain is fully developed."
+    if eligible_terrain_count > 0:
+        return "Insufficient EVA for development."
+    return "No development orders available."
 
 
 func _sort_space_ids_by_board_index(left_space_id: String, right_space_id: String) -> bool:
     var left_space: Dictionary = view_model.get_space_definition_by_id(left_space_id)
     var right_space: Dictionary = view_model.get_space_definition_by_id(right_space_id)
     return int(left_space.get("index", 0)) < int(right_space.get("index", 0))
+
+
+func _eligible_terrain_count(owned_terrain_space_ids: Array[String]) -> int:
+    var count: int = 0
+    for space_id: String in owned_terrain_space_ids:
+        var delivered_level: int = int(view_model.get_terrain_development(space_id).get("level", 0))
+        var pending_count: int = view_model.get_development_orders_for_space(space_id).size()
+        if delivered_level + pending_count < 5:
+            count += 1
+    return count
 
 
 func _portfolio_development_subtitle(level: int, development: Dictionary) -> String:

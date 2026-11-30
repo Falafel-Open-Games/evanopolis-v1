@@ -29,7 +29,7 @@ custom_minimum_size = Vector2(0, 230)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.26, 0.245, 0.215, 1)
 theme_override_font_sizes/font_size = 14
-text = "No property owned yet."
+text = "No properties owned."
 horizontal_alignment = 1
 vertical_alignment = 1
 autowrap_mode = 2
@@ -56,7 +56,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.34, 0.315, 0.275, 1)
 theme_override_font_sizes/font_size = 11
-text = "No development orders available"
+text = "No development orders available."
 horizontal_alignment = 2
 vertical_alignment = 1
 

@@ -2238,7 +2238,7 @@ test("owning both importers raises development commission to 20 percent", () => 
   assert.equal(order_result.state.jackpot_balance_micro, 160_000);
 });
 
-test("player cannot order terrain development during their own post-roll phase", () => {
+test("player cannot order terrain development during their own turn", () => {
   const match = createActiveMatchWithRolls([[3, 4]]);
 
   assert.equal(match.handleCommand(command({})).accepted, true);
@@ -2257,7 +2257,127 @@ test("player cannot order terrain development during their own post-roll phase",
 
   assert.equal(result.accepted, false);
   if (!result.accepted) {
-    assert.equal(result.reason, "post_roll_resolution_required");
+    assert.equal(result.reason, "development_only_between_turns");
+  }
+});
+
+test("development ordering allows two distinct pending terrains between turns", () => {
+  const rules = new EvanopolisRulesAdapter();
+  const context = activeContext(6);
+  const state: EvanopolisMatchState = {
+    ...stateReadyToRollAt(0, "development-window"),
+    active_player_index: 1,
+    terrain_ownership: [
+      { space_id: "terrain_asuncion_1", owner_player_id: "player_1" },
+      { space_id: "terrain_asuncion_2", owner_player_id: "player_1" },
+      { space_id: "terrain_asuncion_3", owner_player_id: "player_1" }
+    ]
+  };
+  const order = (order_state: EvanopolisMatchState, space_id: string) => rules.handleCommand(
+    order_state,
+    command({
+      type: "request_order_development",
+      seen_revision: context.revision,
+      payload: { space_id }
+    }),
+    context
+  );
+
+  const first = order(state, "terrain_asuncion_1");
+  assert.equal(first.accepted, true);
+  if (!first.accepted) {
+    return;
+  }
+
+  const duplicate = order(first.state, "terrain_asuncion_1");
+  assert.equal(duplicate.accepted, false);
+  if (!duplicate.accepted) {
+    assert.equal(duplicate.reason, "development_order_already_pending");
+  }
+
+  const second = order(first.state, "terrain_asuncion_2");
+  assert.equal(second.accepted, true);
+  if (!second.accepted) {
+    return;
+  }
+
+  const third = order(second.state, "terrain_asuncion_3");
+  assert.equal(third.accepted, false);
+  if (!third.accepted) {
+    assert.equal(third.reason, "development_order_limit_reached");
+  }
+});
+
+test("two orders may target the player's only developable terrain", () => {
+  const rules = new EvanopolisRulesAdapter();
+  const context = activeContext(6);
+  const state: EvanopolisMatchState = {
+    ...stateReadyToRollAt(0, "single-development-terrain"),
+    active_player_index: 1,
+    terrain_ownership: [
+      { space_id: "terrain_asuncion_1", owner_player_id: "player_1" },
+      { space_id: "terrain_asuncion_2", owner_player_id: "player_1" }
+    ],
+    terrain_developments: [{
+      space_id: "terrain_asuncion_2",
+      level: 5,
+      has_container: true,
+      machine_lot_count: 4
+    }]
+  };
+  const order = (order_state: EvanopolisMatchState) => rules.handleCommand(
+    order_state,
+    command({
+      type: "request_order_development",
+      seen_revision: context.revision,
+      payload: { space_id: "terrain_asuncion_1" }
+    }),
+    context
+  );
+
+  const first = order(state);
+  assert.equal(first.accepted, true);
+  if (!first.accepted) {
+    return;
+  }
+  const second = order(first.state);
+  assert.equal(second.accepted, true);
+  if (!second.accepted) {
+    return;
+  }
+  assert.deepEqual(
+    second.state.development_orders.map((development_order) => development_order.target_level),
+    [1, 2]
+  );
+
+  const third = order(second.state);
+  assert.equal(third.accepted, false);
+  if (!third.accepted) {
+    assert.equal(third.reason, "development_order_limit_reached");
+  }
+});
+
+test("development ordering is unavailable before rolling on the player's own turn", () => {
+  const rules = new EvanopolisRulesAdapter();
+  const context = activeContext(6);
+  const state: EvanopolisMatchState = {
+    ...stateReadyToRollAt(0, "development-own-turn"),
+    terrain_ownership: [{ space_id: "terrain_asuncion_1", owner_player_id: "player_1" }]
+  };
+
+  const result = rules.handleCommand(
+    state,
+    command({
+      type: "request_order_development",
+      seen_revision: context.revision,
+      payload: { space_id: "terrain_asuncion_1" }
+    }),
+    context
+  );
+
+  assert.equal(result.accepted, false);
+  if (!result.accepted) {
+    assert.equal(result.reason, "development_only_between_turns");
   }
 });
 

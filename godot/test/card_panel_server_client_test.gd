@@ -42,6 +42,7 @@ func _run() -> void:
     _test_portfolio_button_opens_owned_terrain_panel(server_client)
     _test_portfolio_order_button_sends_development_order(server_client)
     await _test_portfolio_row_click_does_not_free_during_signal(server_client)
+    _test_portfolio_stays_closed_during_own_turn(server_client)
     _test_portfolio_sorts_owned_terrain_by_board_index(server_client)
     _test_portfolio_lists_special_properties_after_terrain(server_client)
     _test_developed_terrain_updates_board_props_and_rent(server_client)
@@ -490,13 +491,19 @@ func _test_portfolio_button_opens_owned_terrain_panel(server_client: Node) -> vo
     assert(order_button != null)
 
     _assert_true(portfolio_panel.visible, "portfolio button opens panel")
+    var server_overlay: CanvasLayer = server_client.get("server_overlay") as CanvasLayer
+    _assert_equal(
+        portfolio_panel.get_index(),
+        server_overlay.get_child_count() - 1,
+        "open portfolio is last in the input order"
+    )
     _assert_true(not status_bar.get("players_popup").visible, "portfolio closes player roster")
     _assert_true(list_container.get_child_count() == 1, "portfolio lists owned terrain")
     _assert_true(not order_button.visible, "portfolio hides order button when ordering unavailable")
     _assert_true(unavailable_hint_label.visible, "portfolio shows unavailable order hint")
     _assert_equal(
         unavailable_hint_label.text,
-        "No development orders available",
+        "Insufficient EVA for development.",
         "portfolio unavailable order hint copy"
     )
 
@@ -534,7 +541,7 @@ func _test_portfolio_order_button_sends_development_order(server_client: Node) -
 
     portfolio_panel.call("_select_space_id", "space_7")
 
-    _assert_equal(order_button.text, "ORDER LOT #2 (1 EVA)", "portfolio selected order button label")
+    _assert_equal(order_button.text, "ORDER LOT #1 (1 EVA)", "portfolio selected order button label")
     _assert_true(not order_button.disabled, "portfolio order button enabled after selection")
 
     portfolio_panel.call("_select_space_id", "space_7")
@@ -577,6 +584,20 @@ func _test_portfolio_row_click_does_not_free_during_signal(server_client: Node) 
     await process_frame
     _assert_equal(portfolio_panel.get("selected_space_id"), "space_7", "portfolio row click selects terrain")
     portfolio_panel.visible = false
+
+
+func _test_portfolio_stays_closed_during_own_turn(server_client: Node) -> void:
+    _apply_snapshot_for_player(server_client, "player_1", "player_1", ["request_roll"], 43, null, 12)
+    server_client.call("_refresh_overlay")
+
+    var status_bar: Variant = server_client.get("player_status_bar")
+    var portfolio_button: Button = status_bar.get("portfolio_button") as Button
+    var portfolio_panel: Variant = server_client.get("portfolio_panel")
+    assert(portfolio_button != null)
+
+    _assert_true(portfolio_button.disabled, "portfolio button is disabled during own turn")
+    server_client.call("_on_portfolio_pressed")
+    _assert_true(not portfolio_panel.visible, "portfolio stays closed during own turn")
 
 
 func _test_portfolio_sorts_owned_terrain_by_board_index(server_client: Node) -> void:
@@ -681,7 +702,7 @@ func _test_portfolio_lists_special_properties_after_terrain(server_client: Node)
     portfolio_panel.call("_select_space_id", "space_7")
     portfolio_panel.call("_select_space_id", "special_importer_1")
 
-    _assert_equal(order_button.text, "ORDER LOT #2 (1 EVA)", "portfolio special property click does not steal selection")
+    _assert_equal(order_button.text, "ORDER LOT #1 (1 EVA)", "portfolio special property click does not steal selection")
     _assert_true(not order_button.disabled, "portfolio keeps terrain order active after passive row click")
 
     portfolio_panel.visible = false
@@ -1832,17 +1853,7 @@ func _apply_portfolio_snapshot_with_owned_spaces(
                     "machine_lot_count": 0,
                 },
             ],
-            "development_orders": [
-                {
-                    "order_id": "order_1",
-                    "player_id": "player_1",
-                    "space_id": "space_7",
-                    "development_kind": "machine_lot",
-                    "target_level": 2,
-                    "price_micro": 1000000,
-                    "created_revision": 11,
-                },
-            ],
+            "development_orders": [],
             "pending_rent": null,
             "pending_card_resolution": null,
             "available_actions": available_actions,
@@ -2269,6 +2280,12 @@ func _apply_snapshot_for_player(
     has_rolled_current_turn: bool = false
 ) -> void:
     var view_model: Variant = server_client.get("view_model")
+    # Each helper call establishes an independent test fixture. Do not let a
+    # higher revision from an earlier scenario cause this snapshot to be ignored.
+    view_model.set("revision", -1)
+    if pending_card_resolution != null:
+        view_model.set("observer_card_resolved", false)
+    server_client.set("is_synchronizing", false)
     view_model.apply_server_message({
         "type": "match_snapshot",
         "snapshot": {
@@ -2599,6 +2616,8 @@ func _test_session_replacement_stops_automatic_reconnect(server_client: Node) ->
 
 func _test_server_restart_revision_regression_is_reported(server_client: Node) -> void:
     var view_model: Variant = server_client.get("view_model")
+    var portfolio_panel: Variant = server_client.get("portfolio_panel")
+    portfolio_panel.visible = true
     var stale_snapshot: Dictionary = view_model.snapshot.duplicate(true)
     stale_snapshot["revision"] = maxi(0, view_model.revision - 1)
     server_client.set("awaiting_reconnect_snapshot", true)
@@ -2618,11 +2637,14 @@ func _test_server_restart_revision_regression_is_reported(server_client: Node) -
     _assert_equal(overlay_panel.anchor_left, 0.5, "terminal restart notice is horizontally centered")
     _assert_equal(overlay_panel.anchor_top, 0.5, "terminal restart notice is vertically centered")
     _assert_equal(overlay_panel.custom_minimum_size, Vector2(520, 176), "terminal restart notice has bounded dimensions")
+    _assert_equal(overlay_panel.z_index, 100, "terminal restart notice stays above every gameplay panel")
+    _assert_true(not portfolio_panel.visible, "terminal restart notice closes the portfolio")
     server_client.set("reconnect_blocked", false)
     server_client.set("awaiting_reconnect_snapshot", false)
     server_client.set("connection_state", "connected")
     server_client.call("_refresh_overlay")
     _assert_true(not status_title_label.visible, "normal connected state hides terminal title")
+    _assert_equal(overlay_panel.z_index, 0, "normal notices restore the default overlay depth")
 
 
 func _test_stale_revision_snapshot_forces_resync(server_client: Node) -> void:

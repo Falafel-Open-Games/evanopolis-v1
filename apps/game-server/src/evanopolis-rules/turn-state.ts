@@ -29,13 +29,11 @@ export function availableActions(
   if (activePlayers(state.players).length <= 1) {
     return [];
   }
-  const portfolio_actions = canOrderAnyDevelopment(state, local_player.player_id)
-    ? ["request_order_development"]
-    : [];
-
   const active_player = state.players[state.active_player_index];
   if (active_player === undefined || active_player.player_id !== player_id || active_player.status !== "active") {
-    return portfolio_actions;
+    return canOrderAnyDevelopment(state, local_player.player_id)
+      ? ["request_order_development"]
+      : [];
   }
   if (!state.has_rolled_current_turn && isPlayerJailed(state, active_player.player_id)) {
     return ["request_end_turn"];
@@ -78,7 +76,7 @@ export function availableActions(
     actions.push("request_end_turn");
     return actions;
   }
-  return [...portfolio_actions, "request_roll"];
+  return ["request_roll"];
 }
 
 export function activePlayers(players: readonly EvanopolisPlayerState[]): EvanopolisPlayerState[] {

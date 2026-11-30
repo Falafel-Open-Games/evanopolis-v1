@@ -89,6 +89,7 @@ var pending_delivery_revision: int = 0
 var ready_delivery_toast: Dictionary = {}
 var player_status_bar: Variant
 var portfolio_panel: Variant
+var portfolio_active_player_id: String = ""
 var region_label_chair_controller: Variant
 var server_overlay: CanvasLayer
 var toast_presenter: Object
@@ -355,6 +356,7 @@ func _create_portfolio_panel() -> void:
     portfolio_panel.offset_top = 76.0
     portfolio_panel.offset_right = -28.0
     portfolio_panel.offset_bottom = 434.0
+    portfolio_panel.z_index = 10
     portfolio_panel.visible = false
     portfolio_panel.order_development_pressed.connect(_on_portfolio_order_development_pressed)
     server_overlay.add_child(portfolio_panel)
@@ -971,8 +973,13 @@ func _on_player_status_bar_command_pressed(command_type: String) -> void:
 
 func _on_portfolio_pressed() -> void:
     assert(portfolio_panel != null)
+    if view_model.is_local_active_player():
+        _hide_portfolio_panel()
+        return
     player_status_bar.close_players_popup()
     portfolio_panel.visible = not portfolio_panel.visible
+    if portfolio_panel.visible:
+        server_overlay.move_child(portfolio_panel, server_overlay.get_child_count() - 1)
     _on_panel_toggled(portfolio_panel.visible)
     if portfolio_panel.visible:
         _refresh_portfolio_panel()
@@ -1444,6 +1451,10 @@ func _refresh_overlay() -> void:
         or (connection_state == "connecting" and has_joined_once)
     )
     var is_terminal_notice: bool = connection_state == "match_unavailable"
+    if is_terminal_notice:
+        _hide_interaction_panels()
+        _hide_portfolio_panel()
+        player_status_bar.close_players_popup()
     _refresh_overlay_presentation(is_terminal_notice)
     overlay_panel.custom_minimum_size = (
         Vector2(520, 176) if is_terminal_notice else Vector2(360, 132)
@@ -1473,6 +1484,7 @@ func _refresh_overlay() -> void:
 
 func _refresh_overlay_presentation(is_terminal_notice: bool) -> void:
     status_title_label.visible = is_terminal_notice
+    overlay_panel.z_index = 100 if is_terminal_notice else 0
     if is_terminal_notice:
         overlay_panel.anchor_left = 0.5
         overlay_panel.anchor_top = 0.5
@@ -1567,6 +1579,7 @@ func _refresh_player_status_bar(presentation_busy: bool) -> void:
         view_model.get_local_player_owned_property_count()
     )
     player_status_bar.set_player_roster(_build_player_roster())
+    player_status_bar.set_portfolio_enabled(not view_model.is_local_active_player())
     if view_model.get_local_player_status() == "game_over":
         player_status_bar.set_game_over_state(true)
         _hide_portfolio_panel()
@@ -1635,8 +1648,21 @@ func _get_status_end_turn_label() -> String:
 func _refresh_portfolio_panel() -> void:
     if portfolio_panel == null:
         return
+    var local_turn: bool = view_model.has_snapshot() and view_model.is_local_active_player()
+    var current_active_player_id: String = view_model.active_player_id if view_model.has_snapshot() else ""
+    if (
+        current_active_player_id != portfolio_active_player_id
+        and current_active_player_id == view_model.local_player_id
+    ):
+        _hide_portfolio_panel()
+    portfolio_active_player_id = current_active_player_id
+    portfolio_panel.z_index = 0 if local_turn else 10
+    if local_turn:
+        _hide_portfolio_panel()
+        return
     portfolio_panel.set_presentation_busy(
-        presentation_queue.is_busy() or is_synchronizing or connection_state != "connected"
+        is_synchronizing
+        or connection_state != "connected"
     )
     if not portfolio_panel.visible:
         return

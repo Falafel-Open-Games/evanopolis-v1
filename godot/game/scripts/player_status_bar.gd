@@ -207,5 +207,8 @@ func set_primary_command(command_type: String, label: String, enabled: bool, pre
     roll_button.text = label
     roll_button.disabled = presentation_busy or not enabled
     roll_button.visible = true
-    portfolio_button.disabled = false
+
+
+func set_portfolio_enabled(enabled: bool) -> void:
+    portfolio_button.disabled = not enabled
 

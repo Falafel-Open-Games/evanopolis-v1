@@ -317,10 +317,15 @@ Provisional V1 implementation:
 - Importadoras affect equipment purchases through commission payments only
 
 Approved V1 decision:
-- any player may order development for any terrain they own after rolling and
-  resolving mandatory rent or card obligations
-- orders are remote portfolio actions and do not require an Importer or a
-  specific board position
+- development orders are remote portfolio actions and do not require an
+  Importer or a specific board position
+- a player may order development only while another player is taking their turn
+- each player may have at most two pending orders and normally at most one
+  pending order per terrain
+- if only one owned terrain remains below level 5, both pending orders may
+  target that terrain
+- pending orders are delivered at the beginning of the ordering player's next
+  turn
 
 ## 12. Turn Flow
 
