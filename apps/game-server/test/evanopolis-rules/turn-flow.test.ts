@@ -98,6 +98,14 @@ function expectedBankDistribution(
   };
 }
 
+function monetaryTotal(state: EvanopolisMatchState): number {
+  return state.players.reduce((total, player) => total + player.eva_balance_micro, 0)
+    + state.bank_reserve_micro
+    + state.jackpot_balance_micro
+    + state.referral_balance_micro
+    + state.burned_eva_micro;
+}
+
 function seedForRolls(rolls: readonly [number, number][]): string {
   for (let seed_index = 0; seed_index < 10000; seed_index += 1) {
     const seed = `test-seed-${seed_index}`;
@@ -328,6 +336,7 @@ test("paid Start reward drains the remaining bank reserve as a partial payout", 
   const starting_balance_micro = initial_state.players[0]?.eva_balance_micro ?? 0;
   const state: EvanopolisMatchState = {
     ...initial_state,
+    jackpot_balance_micro: 0,
     bank_reserve_micro: 7_000,
     players: initial_state.players.map((player, index) => index === 0
       ? { ...player, position: 34 }
@@ -368,6 +377,7 @@ test("paid Start reward pays zero when the bank reserve is empty", () => {
   const starting_balance_micro = initial_state.players[0]?.eva_balance_micro ?? 0;
   const state: EvanopolisMatchState = {
     ...initial_state,
+    jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
@@ -613,12 +623,13 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 1,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
     player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
-    jackpot_balance_micro: 0,
+    jackpot_balance_micro: 250_000,
     bank_reserve_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
@@ -701,6 +712,8 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
   }
   assert.equal(game_over_result.state.players[0]?.status, "game_over");
   assert.equal(game_over_result.state.players[0]?.eva_balance, 0);
+  assert.equal(game_over_result.state.players[1]?.eva_balance, 50.25);
+  assert.equal(game_over_result.state.jackpot_balance_micro, 0);
   assert.equal(game_over_result.state.pending_card_resolution, null);
   assert.deepEqual(game_over_result.state.terrain_ownership, []);
   assert.equal(game_over_result.state.bank_reserve_micro, 1_000_000);
@@ -720,6 +733,14 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
       returned_development_space_ids: [],
       cancelled_order_ids: [],
       next_player_id: "player_2"
+    },
+    {
+      type: "jackpot_settled",
+      winner_player_id: "player_2",
+      amount_micro: 250_000,
+      amount_eva: 0.25,
+      jackpot_balance_after_micro: 0,
+      reason: "match_ended"
     },
     {
       type: "game_ended",
@@ -954,6 +975,7 @@ test("active player cannot purchase terrain without enough EVA", () => {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -1108,6 +1130,7 @@ test("active player cannot purchase special property without enough EVA", () => 
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -1365,6 +1388,7 @@ test("active player cannot pay rent without enough EVA", () => {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -1440,6 +1464,7 @@ test("player-creditor insolvency transfers remaining assets without partial paym
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -1571,13 +1596,14 @@ test("emergency liquidation pays rent and matches turn-timeout resolution", () =
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
     player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
-    bank_reserve_micro: 0,
+    bank_reserve_micro: 800_000,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -1638,9 +1664,10 @@ test("emergency liquidation pays rent and matches turn-timeout resolution", () =
     return;
   }
   for (const result of [explicit, timed_out]) {
+    assert.equal(monetaryTotal(result.state), monetaryTotal(state));
     assert.equal(result.state.players[0]?.eva_balance_micro, 0);
     assert.equal(result.state.players[1]?.eva_balance_micro, 51_000_000);
-    assert.equal(result.state.bank_reserve_micro, 200_000);
+    assert.equal(result.state.bank_reserve_micro, 0);
     assert.deepEqual(result.state.terrain_developments, []);
     assert.deepEqual(result.state.terrain_ownership, state.terrain_ownership);
     assert.equal(result.state.pending_rent, null);
@@ -1664,13 +1691,14 @@ test("emergency liquidation pays a negative card through the bank distribution",
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
     player_starting_balance_micro: RawTestStartingBalanceMicro,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
-    bank_reserve_micro: 0,
+    bank_reserve_micro: 1_800_000,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -1733,8 +1761,9 @@ test("emergency liquidation pays a negative card through the bank distribution",
   assert.equal(result.state.referral_balance_micro, 600_000);
   assert.equal(result.state.burned_eva_micro, 200_000);
   assert.equal(result.state.jackpot_balance_micro, 200_000);
-  assert.equal(result.state.bank_reserve_micro, 1_700_000);
+  assert.equal(result.state.bank_reserve_micro, 1_000_000);
   assert.equal(result.state.pending_card_resolution, null);
+  assert.equal(monetaryTotal(result.state), monetaryTotal(state));
   assert.equal(result.events?.at(-1)?.type, "emergency_liquidation_completed");
 });
 
@@ -1744,6 +1773,7 @@ test("owner landing on their own terrain does not create pending rent", () => {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -1836,6 +1866,7 @@ test("player can order owned terrain development and pays importer commission", 
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -1948,6 +1979,7 @@ test("custom-ticket development preserves the remainder after importer commissio
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: 0.01,
     entry_fee_tier: "custom",
     ticket_micro: 10_000,
@@ -2032,6 +2064,7 @@ test("player can still order owned terrain development without importer ownershi
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -2116,6 +2149,7 @@ test("owning both importers raises development commission to 20 percent", () => 
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -2233,6 +2267,7 @@ test("paid development orders are delivered automatically when the owner turn st
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -2375,6 +2410,7 @@ test("delivered terrain development increases future rent", () => {
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -2451,6 +2487,7 @@ test("special property rent bonuses increase future rent", () => {
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -2544,6 +2581,7 @@ test("owning all city terrain at level 5 doubles rent", () => {
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -2650,6 +2688,7 @@ test("special rent bonuses stack with full city level 5 monopoly", () => {
     match_id: "demo",
     random_seed: seedForRolls([[3, 4]]),
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -2788,6 +2827,7 @@ function stateReadyToRollAt(position: number, random_seed: string): EvanopolisMa
     match_id: "demo",
     random_seed,
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,
@@ -3023,6 +3063,7 @@ test("ending a turn skips players who are game over", () => {
     match_id: "demo",
     random_seed: "test-seed",
     dice_roll_count: 0,
+    jackpot_draw_count: 0,
     ticket_eva: RawTestStartingBalanceEva,
     entry_fee_tier: "custom",
     ticket_micro: RawTestStartingBalanceMicro,

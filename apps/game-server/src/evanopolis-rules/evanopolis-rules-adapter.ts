@@ -24,6 +24,7 @@ import {
   drawCardForLanding
 } from "./cards.js";
 import { rollDice } from "./dice.js";
+import { drawJackpot } from "./jackpot.js";
 import {
   deliverDevelopmentOrdersForPlayer,
   nextDevelopmentOrderForSpace,
@@ -127,6 +128,7 @@ export class EvanopolisRulesAdapter
       match_id,
       random_seed,
       dice_roll_count: 0,
+      jackpot_draw_count: 0,
       ticket_eva,
       entry_fee_tier,
       ticket_micro,
@@ -335,6 +337,7 @@ export class EvanopolisRulesAdapter
       random_seed_commitment: commitRandomSeed(state.random_seed),
       ...(context.phase === "finished" ? { random_seed_reveal: state.random_seed } : {}),
       dice_roll_count: state.dice_roll_count,
+      jackpot_draw_count: state.jackpot_draw_count,
       ticket_eva: state.ticket_eva,
       entry_fee_tier: state.entry_fee_tier,
       ticket_micro: state.ticket_micro,
@@ -440,7 +443,7 @@ export class EvanopolisRulesAdapter
         position: to_position
       };
     });
-    const players = actual_start_reward_micro > 0
+    const start_reward_players = actual_start_reward_micro > 0
       ? creditPlayer(moved_players, active_player.player_id, actual_start_reward_micro)
       : moved_players;
     const start_reward_events: MatchEvent[] = start_reward_micro > 0
@@ -459,13 +462,42 @@ export class EvanopolisRulesAdapter
         }
       ]
       : [];
+    const should_draw_jackpot = start_reward_micro > 0 && state.jackpot_balance_micro > 0;
+    const jackpot_draw = should_draw_jackpot
+      ? drawJackpot(state.random_seed, state.jackpot_draw_count, state.active_player_index)
+      : null;
+    const jackpot_award_micro = jackpot_draw?.won ? state.jackpot_balance_micro : 0;
+    const players = jackpot_award_micro > 0
+      ? creditPlayer(start_reward_players, active_player.player_id, jackpot_award_micro)
+      : start_reward_players;
+    const jackpot_balance_micro = jackpot_draw?.won ? 0 : state.jackpot_balance_micro;
+    const jackpot_events: MatchEvent[] = jackpot_draw === null
+      ? []
+      : [
+        {
+          type: "jackpot_drawn",
+          player_id: active_player.player_id,
+          draw_index: state.jackpot_draw_count,
+          segment_index: jackpot_draw.segment_index,
+          player_segment_index: state.active_player_index,
+          won: jackpot_draw.won,
+          jackpot_balance_before_micro: state.jackpot_balance_micro,
+          jackpot_balance_before_eva: Number(formatEvaMicro(state.jackpot_balance_micro)),
+          amount_micro: jackpot_award_micro,
+          amount_eva: Number(formatEvaMicro(jackpot_award_micro)),
+          jackpot_balance_after_micro: jackpot_balance_micro,
+          exact_landing: to_position === 0
+        }
+      ];
 
     return {
       accepted: true,
       state: {
         ...state,
         dice_roll_count: state.dice_roll_count + 1,
+        jackpot_draw_count: state.jackpot_draw_count + (jackpot_draw === null ? 0 : 1),
         has_rolled_current_turn: true,
+        jackpot_balance_micro,
         bank_reserve_micro: start_reward_payout.bank_reserve_micro,
         players,
         card_decks: card_draw.card_decks,
@@ -487,6 +519,7 @@ export class EvanopolisRulesAdapter
           to_position
         },
         ...start_reward_events,
+        ...jackpot_events,
         ...jail_event,
         ...card_draw.events
       ]
@@ -986,6 +1019,14 @@ export class EvanopolisRulesAdapter
     const delivered_players = applyDevelopmentRefunds(players, delivery.refunds);
     const next_player = delivered_players[next_player_index];
     const active_players = activePlayers(delivered_players);
+    const winner_player_id = active_players.length === 1
+      ? active_players[0]?.player_id ?? ""
+      : "";
+    const jackpot_settlement = settleJackpotAtGameEnd(
+      delivered_players,
+      state.jackpot_balance_micro,
+      winner_player_id
+    );
     const events: MatchEvent[] = [
       {
         type: "player_eliminated",
@@ -1004,10 +1045,12 @@ export class EvanopolisRulesAdapter
         next_player_id: next_player?.player_id ?? ""
       }
     ];
+    events.push(...delivery.events);
     if (active_players.length === 1) {
+      events.push(...jackpot_settlement.events);
       events.push({
         type: "game_ended",
-        winner_player_id: active_players[0]?.player_id ?? "",
+        winner_player_id,
         reason: "last_player_standing"
       });
     }
@@ -1018,7 +1061,8 @@ export class EvanopolisRulesAdapter
         ...state,
         active_player_index: next_player_index,
         has_rolled_current_turn: false,
-        players: delivered_players,
+        players: jackpot_settlement.players,
+        jackpot_balance_micro: jackpot_settlement.jackpot_balance_micro,
         terrain_ownership,
         special_property_ownership,
         terrain_developments: delivery.terrain_developments,
@@ -1026,7 +1070,7 @@ export class EvanopolisRulesAdapter
         pending_rent: null,
         pending_card_resolution: null
       },
-      events: [...events, ...delivery.events]
+      events
     };
   }
 
@@ -1093,6 +1137,14 @@ export class EvanopolisRulesAdapter
     const delivered_players = applyDevelopmentRefunds(players, delivery.refunds);
     const next_player = delivered_players[next_player_index];
     const active_players = activePlayers(delivered_players);
+    const winner_player_id = active_players.length === 1
+      ? active_players[0]?.player_id ?? ""
+      : "";
+    const jackpot_settlement = settleJackpotAtGameEnd(
+      delivered_players,
+      state.jackpot_balance_micro,
+      winner_player_id
+    );
     const events: MatchEvent[] = [
       {
         type: "player_eliminated",
@@ -1111,10 +1163,12 @@ export class EvanopolisRulesAdapter
         next_player_id: next_player?.player_id ?? ""
       }
     ];
+    events.push(...delivery.events);
     if (active_players.length === 1) {
+      events.push(...jackpot_settlement.events);
       events.push({
         type: "game_ended",
-        winner_player_id: active_players[0]?.player_id ?? "",
+        winner_player_id,
         reason: "last_player_standing"
       });
     }
@@ -1125,7 +1179,8 @@ export class EvanopolisRulesAdapter
         ...state,
         active_player_index: next_player_index,
         has_rolled_current_turn: false,
-        players: delivered_players,
+        players: jackpot_settlement.players,
+        jackpot_balance_micro: jackpot_settlement.jackpot_balance_micro,
         bank_reserve_micro: state.bank_reserve_micro + returned_balance_micro,
         terrain_ownership: cleared_assets.terrain_ownership,
         special_property_ownership: cleared_assets.special_property_ownership,
@@ -1133,7 +1188,7 @@ export class EvanopolisRulesAdapter
         development_orders: delivery.development_orders,
         pending_card_resolution: null
       },
-      events: [...events, ...delivery.events]
+      events
     };
   }
 
@@ -1357,6 +1412,42 @@ export class EvanopolisRulesAdapter
 
 function commitRandomSeed(random_seed: string): string {
   return createHash("sha256").update(random_seed, "utf8").digest("hex");
+}
+
+function settleJackpotAtGameEnd(
+  players: readonly EvanopolisPlayerState[],
+  jackpot_balance_micro: number,
+  winner_player_id: string
+): {
+  players: readonly EvanopolisPlayerState[];
+  jackpot_balance_micro: number;
+  events: MatchEvent[];
+} {
+  if (winner_player_id === "" || jackpot_balance_micro === 0) {
+    return {
+      players,
+      jackpot_balance_micro,
+      events: []
+    };
+  }
+  const winner = players.find((player) => player.player_id === winner_player_id);
+  if (winner === undefined || winner.status !== "active") {
+    throw new Error(`Invalid jackpot settlement winner: ${winner_player_id}`);
+  }
+  return {
+    players: creditPlayer(players, winner_player_id, jackpot_balance_micro),
+    jackpot_balance_micro: 0,
+    events: [
+      {
+        type: "jackpot_settled",
+        winner_player_id,
+        amount_micro: jackpot_balance_micro,
+        amount_eva: Number(formatEvaMicro(jackpot_balance_micro)),
+        jackpot_balance_after_micro: 0,
+        reason: "match_ended"
+      }
+    ]
+  };
 }
 
 function liquidationPaymentEvents(

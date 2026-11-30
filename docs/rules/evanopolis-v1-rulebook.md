@@ -366,14 +366,15 @@ the final-prize pool at game end. See the approved
 ### Automatic emergency liquidation
 
 When a player cannot pay a mandatory obligation from their current balance, the
-server first determines whether the balance plus the liquidation value of all
-eligible assets can pay it in full.
+server first determines whether the balance plus bank-funded liquidation of
+eligible assets can pay it in full. Nominal asset value beyond the current bank
+reserve is unavailable.
 
 If the player is solvent after liquidation, the server automatically raises
 only as much EVA as the deterministic liquidation order requires:
 
-1. Cancel paid development orders that have not been delivered, refunding their
-   full recorded price.
+1. Cancel paid development orders that have not been delivered, using their
+   full recorded price as nominal refund value.
 2. Remove delivered machine lots one level at a time for 50% of their price.
 3. Remove containers with no remaining machine lots for 50% of their price.
 4. Return undeveloped terrain to the bank for 50% of its price, cheapest first.
@@ -383,10 +384,13 @@ only as much EVA as the deterministic liquidation order requires:
 Dependencies are always removed in reverse order: a container cannot be
 liquidated before its machine lots, and a terrain cannot be liquidated before
 its development and pending orders. Board order resolves equal-value ties. The
-server stops immediately when the full payment becomes affordable. It pays the
-obligation normally; any value from the final asset beyond the remaining
-shortfall enters the finite bank reserve. The player remains active with `0
-EVA` and all unsold assets.
+server stops immediately when the full payment becomes affordable. Every EVA
+credited to the player is debited from the finite bank reserve. It pays the
+obligation normally; nominal value from the final asset beyond the remaining
+shortfall is forfeited rather than credited to either side. If the bank cannot
+fund sufficient buybacks, no asset is partially liquidated and bankruptcy
+resolution begins. The player remains active with `0 EVA` and all unsold assets
+after a successful liquidation.
 
 V1 has no player-selected mortgages, loans, persistent debt, or voluntary asset
 sales. Liquidation requires no player choice and resolves identically when a
@@ -421,7 +425,9 @@ whether a mandatory rent or negative card causes game over.
 
 The match ends immediately when a bankruptcy leaves only one active player.
 That player finishes first and is declared the winner. No more gameplay actions
-are available.
+are available. Before the final `game_ended` event, any unawarded jackpot
+balance is transferred in full to that winner and the jackpot ledger becomes
+zero.
 
 The ranking is assigned in reverse bankruptcy order. In a four-player match:
 
@@ -439,7 +445,6 @@ presentation, and idempotency requirements.
 
 ## 16. Current Operational Limitations
 
-- Jackpot draws and payouts are not implemented.
 - Referral treasury settlement and external burn execution are not implemented.
 - Persisted second/third-place ranking and final-prize payouts are not
   implemented.

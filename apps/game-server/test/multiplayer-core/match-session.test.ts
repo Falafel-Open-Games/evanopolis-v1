@@ -366,9 +366,9 @@ test("rules rejection does not increment revision", () => {
 test("persisted matches require the current format without hydration", () => {
   const match = createMatch();
   const current = match.persistedState();
-  const superseded = { ...current, format_version: 1 };
+  const superseded = { ...current, format_version: 2 };
 
-  assert.equal(current.format_version, 2);
+  assert.equal(current.format_version, 3);
   assert.equal(current.turn_deadline_at, null);
   assert.throws(
     () => MatchSession.restore(superseded as never, new FakeRulesAdapter()),

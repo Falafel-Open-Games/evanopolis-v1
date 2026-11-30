@@ -66,6 +66,7 @@ export interface EvanopolisMatchState {
   readonly match_id: string;
   readonly random_seed: string;
   readonly dice_roll_count: number;
+  readonly jackpot_draw_count: number;
   readonly ticket_eva: number;
   readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: number;
@@ -112,6 +113,7 @@ export interface EvanopolisSnapshot {
   readonly random_seed_commitment: string;
   readonly random_seed_reveal?: string;
   readonly dice_roll_count: number;
+  readonly jackpot_draw_count: number;
   readonly ticket_eva: number;
   readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: number;

@@ -5,13 +5,18 @@ extends Node
 
 const ReviewScene: PackedScene = preload("res://game/game-main.tscn")
 const ServerClientScene: PackedScene = preload("res://game/server-client-main.tscn")
+const JackpotReviewScene: PackedScene = preload("res://game/jackpot-review-main.tscn")
 const LaunchDiagnosticProtocol: String = "evanopolis-godot-launch"
 
 
 func _ready() -> void:
     var scene_key: String = _read_scene_key()
     _post_web_bootstrap_diagnostics(scene_key)
-    var packed_scene: PackedScene = ServerClientScene if scene_key == "server-client" else ReviewScene
+    var packed_scene: PackedScene = ReviewScene
+    if scene_key == "server-client":
+        packed_scene = ServerClientScene
+    elif scene_key == "jackpot-review":
+        packed_scene = JackpotReviewScene
     var scene: Node = packed_scene.instantiate()
     add_child(scene)
 

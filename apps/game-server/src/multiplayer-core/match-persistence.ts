@@ -1,7 +1,7 @@
 import type { MatchPhase, PlayerSeat, RevisionedMatchEvent, RulesInitialStateOptions, SpectatorSeat } from "./types.js";
 
 export interface PersistedMatch<State> {
-  readonly format_version: 2;
+  readonly format_version: 3;
   readonly match_id: string;
   readonly join_mode: "free_play" | "paid_room";
   readonly player_count: number;

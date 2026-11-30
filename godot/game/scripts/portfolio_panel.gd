@@ -20,6 +20,7 @@ var order_space_id: String = ""
 var selected_space_id: String = ""
 var portfolio_items: Array[Dictionary] = []
 var order_available: bool = false
+var presentation_busy: bool = false
 
 
 func _ready() -> void:
@@ -57,6 +58,13 @@ func set_portfolio_data(data: Dictionary) -> void:
 
     for item: Dictionary in portfolio_items:
         list_container.add_child(_build_list_item(item))
+
+
+func set_presentation_busy(next_presentation_busy: bool) -> void:
+    if presentation_busy == next_presentation_busy:
+        return
+    presentation_busy = next_presentation_busy
+    _refresh_order_button()
 
 
 func _clear_list() -> void:
@@ -199,7 +207,10 @@ func _refresh_order_button() -> void:
 
     order_space_id = selected_space_id
     order_button.text = str(selected_item.get("primary_action", "ORDER SOON"))
-    order_button.disabled = not bool(selected_item.get("primary_action_enabled", false))
+    order_button.disabled = (
+        presentation_busy
+        or not bool(selected_item.get("primary_action_enabled", false))
+    )
 
 
 func _selected_item() -> Dictionary:

@@ -17,6 +17,7 @@ const DiceControllerScript: GDScript = preload("res://game/scripts/dice_controll
 const GameClientViewModelScript: GDScript = preload("res://game/scripts/game_client_view_model.gd")
 const GameServerClientScript: GDScript = preload("res://game/scripts/game_server_client.gd")
 const GameServerConfigScript: GDScript = preload("res://game/scripts/game_server_config.gd")
+const JackpotPresenterScript: GDScript = preload("res://game/scripts/jackpot_presenter.gd")
 const PlayerPawnLayerScript: GDScript = preload("res://game/scripts/player_pawn_layer.gd")
 const PortfolioPresenterScript: GDScript = preload("res://game/scripts/portfolio_presenter.gd")
 const PropertyDecisionPresenterScript: GDScript = preload("res://game/scripts/property_decision_presenter.gd")
@@ -59,6 +60,7 @@ var container_layer: Variant
 var dice_controller: Variant
 var has_hydrated_snapshot_camera: bool = false
 var game_server_client: Variant
+var jackpot_presenter: Variant
 var has_sent_join: bool = false
 var has_joined_once: bool = false
 var is_synchronizing: bool = false
@@ -165,10 +167,11 @@ func _ready() -> void:
     _create_dice_controller()
     _create_player_pawn_layer([0, 0, 0])
     _create_property_tile_face_layer()
-    _create_presentation_queue()
     _create_container_layer()
     _create_region_label_chair_controller()
     _create_overlay()
+    _create_jackpot_presenter()
+    _create_presentation_queue()
     _create_server_client()
     _create_snapshot_refresh_timer()
 
@@ -222,7 +225,13 @@ func _create_presentation_queue() -> void:
     presentation_queue = ServerEventPresentationQueueScript.new()
     presentation_queue.name = "ServerEventPresentationQueue"
     add_child(presentation_queue)
-    presentation_queue.setup(tiles, dice_controller, player_pawn_layer, board_camera_controller)
+    presentation_queue.setup(
+        tiles,
+        dice_controller,
+        player_pawn_layer,
+        board_camera_controller,
+        jackpot_presenter
+    )
     presentation_queue.busy_changed.connect(_on_presentation_busy_changed)
     presentation_queue.event_presented.connect(_on_presentation_event_presented)
     presentation_queue.resync_started.connect(_on_presentation_resync_started)
@@ -305,6 +314,13 @@ func _create_overlay() -> void:
     _create_property_decision_panel()
     _create_card_resolution_panel()
     _create_toast_presenter()
+
+
+func _create_jackpot_presenter() -> void:
+    jackpot_presenter = JackpotPresenterScript.new()
+    jackpot_presenter.name = "JackpotPresenter"
+    add_child(jackpot_presenter)
+    jackpot_presenter.setup(server_overlay, view_model)
 
 
 func _create_player_status_bar() -> void:
@@ -745,6 +761,19 @@ func _event_history_text(event_dictionary: Dictionary) -> String:
             _space_label("start").to_upper(),
             EvaMoney.format_micro(start_amount_micro),
         ]
+    if event_type == "jackpot_drawn":
+        var jackpot_player: String = _player_label(str(event_dictionary.get("player_id", ""))).to_upper()
+        if bool(event_dictionary.get("won", false)):
+            return "%s won %s EVA from the jackpot" % [
+                jackpot_player,
+                EvaMoney.format_micro(EvaMoney.required_micro(event_dictionary, "amount_micro")),
+            ]
+        return "%s did not win the jackpot. The jackpot carries over" % jackpot_player
+    if event_type == "jackpot_settled":
+        return "%s received the remaining %s EVA jackpot at match end" % [
+            _player_label(str(event_dictionary.get("winner_player_id", ""))).to_upper(),
+            EvaMoney.format_micro(EvaMoney.required_micro(event_dictionary, "amount_micro")),
+        ]
     if event_type == "card_resolved":
         var card_player: String = _player_label(str(event_dictionary.get("player_id", ""))).to_upper()
         var deck_label_text: String = _deck_label(str(event_dictionary.get("deck_id", "")))
@@ -909,6 +938,8 @@ func _is_replayable_toast_event(event_dictionary: Dictionary) -> bool:
         )
     return event_type in [
         "start_bonus_collected",
+        "jackpot_drawn",
+        "jackpot_settled",
         "property_purchased",
         "special_property_purchased",
         "development_order_delivered",
@@ -1011,9 +1042,7 @@ func _send_player_command_with_payload(command_type: String, payload: Dictionary
         return
 
     if presentation_queue.is_busy():
-        view_model.last_error = "presentation_busy:%s" % command_type
         print("Evanopolis client skipped command while presenting: %s" % command_type)
-        _refresh_overlay()
         return
 
     if not view_model.has_action(command_type):
@@ -1231,13 +1260,17 @@ func _apply_event_to_presentation(message: Dictionary) -> int:
 
 func _should_show_toast_after_presentation(event_dictionary: Dictionary) -> bool:
     var event_type: String = str(event_dictionary.get("type", ""))
-    return event_type in ["start_bonus_collected", "player_jailed"]
+    return event_type in ["start_bonus_collected", "jackpot_drawn", "player_jailed"]
 
 
 func _show_toast_for_event(event_dictionary: Dictionary, replay: bool = false) -> void:
     var event_type: String = str(event_dictionary.get("type", ""))
     if event_type == "start_bonus_collected":
         _show_start_bonus_toast(event_dictionary)
+    elif event_type == "jackpot_drawn":
+        _show_jackpot_drawn_toast(event_dictionary)
+    elif event_type == "jackpot_settled":
+        toast_presenter.call("show", _event_history_text(event_dictionary))
     elif event_type == "card_resolved":
         _show_card_resolved_toast(event_dictionary, replay)
     elif event_type == "property_purchased" or event_type == "special_property_purchased":
@@ -1261,6 +1294,14 @@ func _show_toast_for_event(event_dictionary: Dictionary, replay: bool = false) -
 
 
 func _show_start_bonus_toast(event_dictionary: Dictionary) -> void:
+    toast_presenter.call("show", _event_history_text(event_dictionary))
+
+
+func _show_jackpot_drawn_toast(event_dictionary: Dictionary) -> void:
+    if str(event_dictionary.get("player_id", "")) == view_model.local_player_id:
+        return
+    if not bool(event_dictionary.get("won", false)):
+        return
     toast_presenter.call("show", _event_history_text(event_dictionary))
 
 
@@ -1592,7 +1633,12 @@ func _get_status_end_turn_label() -> String:
 
 
 func _refresh_portfolio_panel() -> void:
-    if portfolio_panel == null or not portfolio_panel.visible:
+    if portfolio_panel == null:
+        return
+    portfolio_panel.set_presentation_busy(
+        presentation_queue.is_busy() or is_synchronizing or connection_state != "connected"
+    )
+    if not portfolio_panel.visible:
         return
     if not view_model.has_definition() or not view_model.has_snapshot():
         _hide_portfolio_panel()

@@ -14,6 +14,7 @@ const PawnMoveAfterDiceDelaySeconds: float = 0.15
 
 var board_camera_controller: Variant
 var dice_controller: Variant
+var jackpot_presenter: Variant
 var player_pawn_layer: Variant
 var player_race_distances: Dictionary[String, int] = {}
 var queue: Array[Dictionary] = []
@@ -29,17 +30,20 @@ func setup(
     required_tiles: Node3D,
     required_dice_controller: Variant,
     required_player_pawn_layer: Variant,
-    required_board_camera_controller: Variant
+    required_board_camera_controller: Variant,
+    required_jackpot_presenter: Variant
 ) -> void:
     assert(required_tiles != null)
     assert(required_dice_controller != null)
     assert(required_player_pawn_layer != null)
     assert(required_board_camera_controller != null)
+    assert(required_jackpot_presenter != null)
 
     tiles = required_tiles
     dice_controller = required_dice_controller
     player_pawn_layer = required_player_pawn_layer
     board_camera_controller = required_board_camera_controller
+    jackpot_presenter = required_jackpot_presenter
 
 
 func enqueue_event(event_dictionary: Dictionary) -> bool:
@@ -98,6 +102,7 @@ func cancel_and_resync_to_revision(revision: int) -> void:
     player_pawn_layer.cancel_all_animations()
     board_camera_controller.cancel_focus_animation()
     board_camera_controller.cancel_zoom_animation()
+    jackpot_presenter.cancel_presentation()
     _set_busy(false)
 
 
@@ -130,6 +135,8 @@ func _process_queue() -> void:
         var event_serial: int = presentation_serial
         if event_type == "dice_rolled":
             await _present_dice_rolled(event_dictionary, event_serial)
+        elif event_type == "jackpot_drawn":
+            await _present_jackpot_drawn(event_dictionary)
         elif event_type == "turn_ended":
             await _present_turn_ended(event_dictionary, event_serial)
         elif event_type == "player_eliminated":
@@ -172,6 +179,12 @@ func _present_dice_rolled(event_dictionary: Dictionary, event_serial: int) -> vo
     board_camera_controller.snap_to_post_landing_focus(
         int(event_dictionary.get("to_position", 0))
     )
+
+
+func _present_jackpot_drawn(event_dictionary: Dictionary) -> void:
+    if not jackpot_presenter.present(event_dictionary):
+        return
+    await jackpot_presenter.presentation_finished
 
 
 func _present_turn_ended(event_dictionary: Dictionary, event_serial: int) -> void:
