@@ -2,6 +2,11 @@
 
 Date: 2026-09-13
 
+> Historical planning document. Current execution status and the fixed V1
+> finish line are maintained in the
+> [V1 Delivery Dashboard](../delivery/v1-delivery-dashboard.md). Unchecked items
+> below do not independently add work to the canonical V1 queue.
+
 This is the working checklist to revisit at the end of each implementation
 slice until the game is ready to deliver.
 

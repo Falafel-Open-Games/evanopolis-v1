@@ -78,6 +78,7 @@ Architecture notes:
 Asset credits and licenses: [`docs/CREDITS.md`](docs/CREDITS.md)
 
 Deployment notes:
+- [`docs/delivery/v1-delivery-dashboard.md`](docs/delivery/v1-delivery-dashboard.md) — canonical V1 progress and remaining work
 - [`deploy/fly/game-server/README.md`](deploy/fly/game-server/README.md)
 - [`deploy/fly/rooms-api/README.md`](deploy/fly/rooms-api/README.md)
 - [`docs/deployment/staging-paid-flow.md`](docs/deployment/staging-paid-flow.md)
