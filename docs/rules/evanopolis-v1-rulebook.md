@@ -297,9 +297,11 @@ Approved V1 behavior:
   the reserve never becomes negative.
 - Negative cards require full payment. Their payments follow the bank
   distribution in section 13.
-- If a player cannot pay a negative card in full, the player accepts game over.
+- If a player cannot pay a negative card from their current balance, automatic
+  liquidation runs before insolvency can eliminate the player.
 - When the turn deadline expires, an affordable card resolves automatically;
-  an unaffordable negative card follows the same game-over rule.
+  a negative card that requires liquidation or bankruptcy follows the same
+  server-authoritative resolution.
 
 Settlement of an eliminated player's assets is part of the bankruptcy rule in
 section 14 rather than the card rule.
@@ -377,36 +379,58 @@ become the final-prize pool at game end, but that settlement is not implemented.
 
 ## 14. Bankruptcy and Elimination
 
-### Unaffordable rent
+### Automatic emergency liquidation
 
-If a player cannot pay mandatory rent in full:
+When a player cannot pay a mandatory obligation from their current balance, the
+server first determines whether the balance plus the liquidation value of all
+eligible assets can pay it in full.
 
-1. The player accepts game over.
-2. Their remaining EVA, owned terrain, and owned special properties transfer to
-   the terrain owner who is owed the rent.
-3. The unpaid rent itself is not partially paid as a separate step.
-4. The eliminated player is skipped in all future turns.
-5. Play advances to the next active player.
+If the player is solvent after liquidation, the server automatically raises
+only as much EVA as the deterministic liquidation order requires:
 
-The current playable build has no mortgages, forced sales, loans, or voluntary
-liquidation.
+1. Cancel paid development orders that have not been delivered, refunding their
+   full recorded price.
+2. Remove delivered machine lots one level at a time for 50% of their price.
+3. Remove containers with no remaining machine lots for 50% of their price.
+4. Return undeveloped terrain to the bank for 50% of its price, cheapest first.
+5. Return special properties to the bank for 50% of their price, cheapest
+   first.
 
-> **Decision required — mortgage rule**
->
-> Define whether mortgages are part of V1. If they are, specify which assets
-> qualify, mortgage value, when a player may mortgage or repay, repayment cost,
-> whether mortgaged terrain collects rent or receives development, whether it
-> can be transferred, and how a mortgage resolves at bankruptcy or match end.
+Dependencies are always removed in reverse order: a container cannot be
+liquidated before its machine lots, and a terrain cannot be liquidated before
+its development and pending orders. Board order resolves equal-value ties. The
+server stops immediately when the full payment becomes affordable. It pays the
+obligation normally, leaves any excess EVA with the player, and the player
+remains active.
 
-> **Decision required — transferred development**
->
-> Confirm whether transferred terrain keeps its delivered development and what
-> happens to development orders awaiting delivery.
+V1 has no player-selected mortgages, loans, persistent debt, or voluntary asset
+sales. Liquidation requires no player choice and resolves identically when a
+turn expires.
 
-### Unaffordable card charge
+### Insolvency and asset transfer
 
-An unaffordable negative card also eliminates its player, but the bank is the
-creditor. See the unresolved transfer decision in section 10.
+If the player's balance plus all eligible liquidation value is still
+insufficient, the server does not liquidate any assets before game over.
+
+For rent or another obligation owed to a player, the remaining balance,
+terrain, delivered development, special properties, and pending development
+orders transfer to that creditor. Delivered development keeps its level and
+pending orders keep their sequence. The unpaid amount is recorded as the cause
+of elimination but is not separately or partially charged after the transfer.
+
+For a negative card or another obligation owed to the bank, the remaining EVA
+returns to the bank settlement, terrain and special properties return to the
+bank and become purchasable, delivered development is removed, and pending
+orders are cancelled without refund.
+
+The eliminated player is skipped in all future turns and play advances to the
+next active player. The full authoritative rule and implementation acceptance
+cases are recorded in the
+[V1 insolvency and automatic asset liquidation plan](v1-insolvency-and-asset-liquidation.md).
+
+This rule was approved on 2026-11-30 but is not yet implemented. The current
+playable build still applies immediate game over when mandatory rent or a
+negative card exceeds the player's balance.
 
 ## 15. Game End
 
@@ -430,8 +454,8 @@ undefined; see the prize-distribution decision in section 1.
 - Jackpot draws and payouts are not implemented.
 - Referral assignment, external burn execution, persisted second/third-place
   ranking, and final-prize payouts are not implemented.
-- Unaffordable negative-card settlement still lacks an approved creditor and
-  asset-transfer rule.
+- Automatic emergency liquidation and the approved player-creditor and
+  bank-creditor bankruptcy settlements are not yet implemented.
 - Active matches currently live in server memory. A server restart can make an
   active match unavailable unless persistence or recovery is added.
 
@@ -454,9 +478,9 @@ Scope**, in the [delivery completion checklist](../delivery/completion-checklist
 - [ ] Approve jackpot funding, draw, payout, and leftover-fund behavior.
 - [ ] Ratify purchase allocation, exact splitting, and commission ordering;
       define referral recipients and external burn execution.
-- [ ] Approve bankruptcy transfers, including delivered and pending
-  development.
-- [ ] Approve the mortgage rule or explicitly defer mortgages beyond V1.
+- [x] Approve automatic emergency liquidation and bankruptcy transfers,
+      including delivered and pending development.
+- [x] Exclude persistent mortgages from V1.
 - [ ] Mark every remaining requested feature as V1 or deferred.
 - [ ] Record the approved rulebook revision and meeting date.
 
