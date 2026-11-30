@@ -313,9 +313,20 @@ test("async join configuration failure rejects the join", async () => {
 });
 
 test("websocket clients can join, receive broadcasts, and send turn commands", async () => {
-  const server = createHealthServer();
+  const server = createMatchWebSocketServer({
+    service_name: "evanopolis-game-server",
+    build_version: "test",
+    default_player_count: 3,
+    rules: new EvanopolisRulesAdapter(),
+    parse_join_configuration: () => ({
+      player_count: 3,
+      initial_state_options: { random_seed: "transport-demo" }
+    }),
+    should_log_events: false
+  });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
+  const clients: TestClient[] = [];
 
   try {
     const match_id = "demo-0";
@@ -324,6 +335,7 @@ test("websocket clients can join, receive broadcasts, and send turn commands", a
     const client_a = await openClient(url);
     const client_b = await openClient(url);
     const client_c = await openClient(url);
+    clients.push(client_a, client_b, client_c);
 
     const ready_a = await waitForMessage(client_a.messages, "connection_ready", () => true);
     assert.match(String(ready_a.connection_id), /^conn_[0-9]+$/);
@@ -438,10 +450,12 @@ test("websocket clients can join, receive broadcasts, and send turn commands", a
     assert.deepEqual(snapshotAvailableActions(end_turn_snapshot_a), []);
     assert.deepEqual(snapshotAvailableActions(end_turn_snapshot_b), ["request_roll"]);
 
-    client_a.socket.close();
-    client_b.socket.close();
-    client_c.socket.close();
   } finally {
+    for (const client of clients) {
+      if (!client.is_closed) {
+        client.socket.close();
+      }
+    }
     server.close();
     await once(server, "close");
   }
