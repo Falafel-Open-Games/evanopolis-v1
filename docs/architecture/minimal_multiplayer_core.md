@@ -198,7 +198,7 @@ apps/game-server/src/
 
 The WebSocket server layer may accept game-provided hooks for room option
 validation and debug summaries, but those hooks must keep game nouns such as
-`room_buy_in_eva`, EVA balances, terrain, rent, and cards outside the reusable
+`ticket_eva`, EVA balances, terrain, rent, and cards outside the reusable
 transport module.
 
 Tests should start at the core/rules boundary:

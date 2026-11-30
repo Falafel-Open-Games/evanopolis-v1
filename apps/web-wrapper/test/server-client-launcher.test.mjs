@@ -7,7 +7,7 @@ import test from "node:test";
 const launcherSource = readFileSync(new URL("../server-client-launcher.js", import.meta.url), "utf8");
 const walletAddress = "0x20752daFA6AbB5AF33b5073Fa2A37cD37B552985";
 
-function launchPage({ expired, selectedWallet = walletAddress }) {
+function launchPage({ expired, selectedWallet = walletAddress, omitExpiry = false }) {
   const elements = new Map();
   const stored = new Map();
   const calls = [];
@@ -15,14 +15,18 @@ function launchPage({ expired, selectedWallet = walletAddress }) {
   let reloadCount = 0;
   const tokenClaims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + (expired ? -60 : 900) }))
     .toString("base64url");
-  stored.set("paid-key", JSON.stringify({
+  const paidPayload = {
     mode: "paid_room",
     authToken: `header.${tokenClaims}.signature`,
     authApiUrl: "https://auth.example.test",
     expectedChainId: 421614,
     wallet: { address: walletAddress },
     room: { gameId: "paid-room" },
-  }));
+  };
+  if (!omitExpiry) {
+    paidPayload.authExpiresAt = new Date(Date.now() + (expired ? -60_000 : 900_000)).toISOString();
+  }
+  stored.set("paid-key", JSON.stringify(paidPayload));
 
   function element(id) {
     if (!elements.has(id)) {
@@ -127,6 +131,14 @@ test("valid paid launch loads the game without a new signature", async () => {
   assert.match(page.element("game-frame").src, /game\/index\.html/);
   assert.equal(page.element("paid-reconnect-panel").hidden, true);
   assert.equal(page.calls.includes("eth_requestAccounts"), false);
+});
+
+test("paid launch without its explicit expiry is rejected as incomplete", async () => {
+  const page = launchPage({ expired: false, omitExpiry: true });
+
+  assert.equal(page.element("paid-reconnect-panel").hidden, false);
+  assert.equal(page.element("paid-reconnect-button").hidden, true);
+  assert.match(page.element("paid-reconnect-status").textContent, /missing/i);
 });
 
 test("expired auth reported by the game opens wallet reconnect", async () => {

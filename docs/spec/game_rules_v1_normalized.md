@@ -412,7 +412,7 @@ Approved V1 room economy:
 - room metadata is authoritative and mismatched joins are rejected
 
 Raw scaling formula:
-- `new_value = base_value * (room_buy_in / 50)`
+- `new_value = base_value * (player starting balance / 50)`
 
 Approved V1 scaling:
 - every fixed gameplay EVA value scales from the player's allocated starting
@@ -472,14 +472,13 @@ Current implementation status:
 - rent payment transfers EVA directly from payer to owner
 - if the payer cannot afford full rent, payment is rejected with
   `insufficient_eva`
-- if the payer cannot afford full rent, `request_accept_game_over` eliminates
-  the payer, transfers their remaining EVA and owned terrain to the rent owner,
-  clears pending rent, and advances the turn cycle to the next active player
+- if the payer cannot afford full rent, the server performs the approved
+  automatic-liquidation preflight; a solvent player receives
+  `request_resolve_insolvency` and liquidates only enough assets to pay, while
+  an insolvent player receives `request_declare_bankruptcy` and transfers their
+  remaining EVA and complete portfolio to the rent owner
 - if that elimination leaves only one active player, the match ends immediately
   and the last active player is the winner
-
-The immediate-elimination path above describes the playable build before the
-approved automatic-liquidation rule is implemented.
 
 ### 19.1 Automatic Liquidation and Insolvency
 

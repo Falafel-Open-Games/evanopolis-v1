@@ -141,9 +141,12 @@ resolution.
 > Every turn has one server-authoritative 90-second deadline, whether the active
 > player is connected or offline. Actions and reconnects do not restart or pause
 > it. All players see the same countdown, with warning colors during the final
-> 20 seconds. When it expires, optional purchases are declined, affordable rent
-> and cards resolve automatically, an unaffordable obligation follows the normal
-> game-over rule, and the next active player's fresh 90-second turn begins.
+> 20 seconds. When it expires before the player rolls, the server rolls and
+> resolves the landing normally. Optional purchases are declined, mandatory rent
+> and cards use the normal liquidation or bankruptcy rules, and a jailed player
+> serves the required sentence. The next active player's fresh 90-second turn
+> then begins. V1 applies no separate timeout fine: movement and its consequences
+> prevent inactivity from becoming a safe strategy.
 
 ## 6. Resolving Board Spaces
 
@@ -381,8 +384,9 @@ Dependencies are always removed in reverse order: a container cannot be
 liquidated before its machine lots, and a terrain cannot be liquidated before
 its development and pending orders. Board order resolves equal-value ties. The
 server stops immediately when the full payment becomes affordable. It pays the
-obligation normally, leaves any excess EVA with the player, and the player
-remains active.
+obligation normally; any value from the final asset beyond the remaining
+shortfall enters the finite bank reserve. The player remains active with `0
+EVA` and all unsold assets.
 
 V1 has no player-selected mortgages, loans, persistent debt, or voluntary asset
 sales. Liquidation requires no player choice and resolves identically when a
@@ -409,9 +413,9 @@ next active player. The full authoritative rule and implementation acceptance
 cases are recorded in the
 [V1 insolvency and automatic asset liquidation plan](v1-insolvency-and-asset-liquidation.md).
 
-This rule was approved on 2026-11-30 but is not yet implemented. The current
-playable build still applies immediate game over when mandatory rent or a
-negative card exceeds the player's balance.
+This rule was approved and implemented on 2026-11-30. The playable build
+performs the solvency preflight and deterministic liquidation before deciding
+whether a mandatory rent or negative card causes game over.
 
 ## 15. Game End
 
@@ -439,8 +443,6 @@ presentation, and idempotency requirements.
 - Referral treasury settlement and external burn execution are not implemented.
 - Persisted second/third-place ranking and final-prize payouts are not
   implemented.
-- Automatic emergency liquidation and the approved player-creditor and
-  bank-creditor bankruptcy settlements are not yet implemented.
 - Active matches currently live in server memory. A server restart can make an
   active match unavailable unless persistence or recovery is added.
 

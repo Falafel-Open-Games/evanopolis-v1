@@ -7,12 +7,9 @@ invitations, payments, referrals, and prize distribution are ready.
 The goal is fast client review: open a browser URL, enter a match, and exercise
 the authoritative game loop with minimal setup.
 
-Important launch note: the current first-join room settings are development
-shortcuts. `player_count` and `room_buy_in_eva` may be supplied by the first
-successful `join_match` so local/staging testers can create useful scenarios
-quickly. Before launch, these settings must move behind a real Rooms API or
-equivalent stricter room creation flow; production room configuration must not
-come from whichever client joins first.
+The first free-play join may choose only `player_count` so local and staging
+testers can create useful scenarios. Its economy is always the finite Average
+profile. Paid room size and economy come from trusted Rooms API metadata.
 
 ## Product Scope
 
@@ -68,18 +65,18 @@ existing match if it is still alive.
 Default settings:
 - player count: `3`
 - entry fee: `0 EVA`
-- room buy-in: `50 EVA`
-- starting balance: room buy-in
+- economy profile: `average`
+- ticket scale: `0.5 EVA` without moving tokens
+- starting balance: `0.4 EVA`
+- initial jackpot and bank reserve: `0.1 EVA` each for a three-player match
 - board version: current v1 board
 - rules version: current v1 rules draft
 - private invitations: disabled
 - wallet requirement: disabled
 
 Development override:
-- the first successful `join_match` may temporarily fix `player_count` and
-  `room_buy_in_eva` for a match
-- this exists for local/staging testing only and must be replaced before launch
-  by explicit room creation
+- the first successful free-play `join_match` may fix `player_count`
+- the economy cannot be overridden by a client
 
 ## Seat Assignment
 
@@ -138,12 +135,10 @@ Each command should include:
 The `seen_revision` lets the server reject stale commands cleanly.
 
 For the current free-play flow, `join_match` may include an optional
-`player_count` of `2`, `3`, or `4`. The player-facing free entry selects the
-`average` `entry_fee_tier`, giving each player its `0.4 EVA` gameplay allocation
-and scaling the full economy. The development launcher may instead provide the
-legacy integer `room_buy_in_eva`; the two economy options are mutually
-exclusive. The first successful join creates the match with those values;
-later joins cannot change them.
+`player_count` from `2` through `6`. Every free-play match uses the finite
+`average` economy, giving each player its `0.4 EVA` gameplay allocation and
+scaling the full economy. The first successful join fixes the player count;
+later joins cannot change it.
 
 ## Server Messages
 

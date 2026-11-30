@@ -46,10 +46,10 @@ foundation into the paid-room and live-state boundary:
 - Snapshots publish current jackpot, bank, and player balances as integer
   micro-EVA.
 - Paid player slots start with the tier's `80%` allocation.
-- Legacy free-play matches receive mirrored micro-EVA balances without changing
+- pre-tier free-play matches receive mirrored micro-EVA balances without changing
   their existing starting balance behavior.
 - Player credits, debits, transfers, refunds, and elimination keep the exact
-  micro-EVA balance authoritative and derive the temporary legacy decimal field
+  micro-EVA balance authoritative and derive the temporary pre-tier decimal field
   from it.
 
 The current match core pre-creates every configured player slot. Initial

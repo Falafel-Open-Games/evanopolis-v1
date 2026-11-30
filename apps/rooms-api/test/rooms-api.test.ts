@@ -263,7 +263,8 @@ test("store persists rooms to an optional JSON file", async () => {
       entry_fee_tier: "cheap",
       entry_fee_amount: "100000000000000000",
       player_count: 3,
-      created_at: "2026-09-14T12:00:00.000Z"
+      created_at: "2026-09-14T12:00:00.000Z",
+      expires_at: "2026-09-15T12:00:00.000Z"
     });
 
     const reloaded_store = new RoomsStore(rooms_data_file);
@@ -275,7 +276,8 @@ test("store persists rooms to an optional JSON file", async () => {
       entry_fee_tier: "cheap",
       entry_fee_amount: "100000000000000000",
       player_count: 3,
-      created_at: "2026-09-14T12:00:00.000Z"
+      created_at: "2026-09-14T12:00:00.000Z",
+      expires_at: "2026-09-15T12:00:00.000Z"
     });
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -291,7 +293,7 @@ test("store skips incompatible persisted room records", async () => {
       JSON.stringify([
         {
           game_id: "11111111-1111-4111-8111-111111111111",
-          created_by: "0xlegacy",
+          created_by: "0xobsolete",
           player_count: 2,
           created_at: "2026-09-14T11:00:00.000Z"
         },
@@ -302,7 +304,8 @@ test("store skips incompatible persisted room records", async () => {
           entry_fee_tier: "cheap",
           entry_fee_amount: "100000000000000000",
           player_count: 3,
-          created_at: "2026-09-14T12:00:00.000Z"
+          created_at: "2026-09-14T12:00:00.000Z",
+          expires_at: "2026-09-15T12:00:00.000Z"
         }
       ])
     );

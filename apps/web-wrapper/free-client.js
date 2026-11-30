@@ -13,7 +13,6 @@ const config = {
   match_id: pageParams.get("match_id") || "",
   client_id: pageParams.get("client_id") || generatedClientId(),
   player_count: normalizedPlayerCount(pageParams.get("player_count")),
-  entry_fee_tier: "average",
   language: pageParams.get("language") || "en",
   auto_join: pageParams.get("auto_join") || "1",
 };
@@ -44,7 +43,6 @@ function gameUrl() {
     match_id: config.match_id,
     client_id: config.client_id,
     player_count: config.player_count,
-    entry_fee_tier: config.entry_fee_tier,
     language: config.language,
     auto_join: config.auto_join,
   });

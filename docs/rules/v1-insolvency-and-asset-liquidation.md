@@ -1,6 +1,6 @@
 # V1 Insolvency and Automatic Asset Liquidation
 
-Status: approved V1 rule; implementation pending.
+Status: approved and implemented for V1.
 
 Decision date: 2026-11-30.
 
@@ -101,14 +101,19 @@ orders on the same space are ordered by descending target level and then by
 their authoritative order identifier. These tie-breakers make the result
 reproducible in live play, reconnects, tests, and replays.
 
-The final liquidation may raise more EVA than the exact shortfall. The server
-pays only the mandatory obligation; any excess remains in the player's balance.
-The server never liquidates another asset after the balance is sufficient.
+The final liquidation may be worth more EVA than the exact shortfall. The
+player receives only the amount required to complete the mandatory payment;
+the excess liquidation value enters the finite bank reserve. The server never
+liquidates another asset after the balance is sufficient. Because emergency
+liquidation begins only when the player's balance is below the obligation, a
+successful liquidation and payment leave that player with `0 EVA`.
 
 For example, a player who owes `1 EVA`, holds `0.2 EVA`, and has three machine
-lots worth `0.5 EVA` each in liquidation loses two machine lots. Their balance
-becomes `1.2 EVA`, the full `1 EVA` obligation is paid, and the remaining `0.2
-EVA`, third machine lot, and other assets stay with the player.
+lots worth `0.5 EVA` each in liquidation loses two machine lots. The first
+credits `0.5 EVA`; the second credits the remaining `0.3 EVA` shortfall and
+sends its `0.2 EVA` excess value to the bank reserve. The full obligation is
+paid, the player finishes with `0 EVA`, and the third machine lot and other
+assets stay with the player.
 
 ## Successful Resolution
 
@@ -116,7 +121,7 @@ After sufficient assets have been liquidated:
 
 1. The full mandatory amount is paid to its normal recipient.
 2. The obligation is cleared.
-3. The player remains active with any excess EVA and all unsold assets.
+3. The player remains active with `0 EVA` and all unsold assets.
 4. Normal turn resolution continues.
 
 For rent, the terrain owner receives the full rent. For a negative card, the
@@ -176,10 +181,15 @@ multiplayer validation cover:
 - cancellation of pending orders only until payment becomes affordable;
 - machine-lot, container, terrain, and special-property liquidation order;
 - deterministic tie-breaking between equal-value assets;
-- preservation of excess liquidation proceeds;
+- transfer of excess liquidation value to the bank reserve;
 - successful rent and negative-card payment after liquidation;
 - player-creditor bankruptcy with delivered and pending development transfer;
 - bank-creditor bankruptcy with assets returned and development cleared;
 - identical results from explicit resolution and turn timeout; and
 - game end when bankruptcy leaves one active player.
+
+Implemented on 2026-11-30 with server-authoritative preflight, deterministic
+liquidation, player-creditor and bank-creditor bankruptcy settlement, timeout
+parity, detailed liquidation events, and one compact client-visible liquidation
+summary.
 

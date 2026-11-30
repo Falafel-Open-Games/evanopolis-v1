@@ -22,7 +22,7 @@ Envelope:
     "match_id": "demo",
     "ruleset_id": "evanopolis_v1",
     "random_seed": "evanopolis:demo",
-    "room_buy_in_eva": 50,
+    "ticket_eva": 50,
     "spaces": [],
     "card_decks": []
   }
@@ -34,7 +34,7 @@ Fields:
 - `match_id`: match this definition was sent for
 - `ruleset_id`: Evanopolis ruleset/version id
 - `random_seed`: seed intended to make match randomness reproducible from logs
-- `room_buy_in_eva`: match buy-in and starting player balance
+- `ticket_eva`: match buy-in and starting player balance
 - `spaces`: static 36-space board definition
 - `card_decks`: public metadata for the provisional `Suerte` and `Destino`
   decks
@@ -234,14 +234,17 @@ exposes `request_end_turn`. The client may keep the card panel open and replace
 `APPLY CARD` with `END TURN` so the player stays in the same decision surface.
 
 If a negative `eva_delta` card asks the active player to pay more EVA than they
-currently have, `available_actions` becomes:
+currently have, the server preflights the complete liquidation portfolio.
+When liquidation can cover the obligation, `available_actions` becomes:
 
 ```json
-["request_accept_game_over"]
+["request_resolve_insolvency"]
 ```
 
-Accepting game over marks that player `game_over`, clears
-`pending_card_resolution`, and emits `player_eliminated` with:
+Resolving insolvency first performs automatic emergency liquidation. If the
+complete portfolio cannot pay, the action is instead
+`request_declare_bankruptcy`; resolving it makes the player `game_over`, clears
+bank-owned assets, and emits `player_eliminated`.
 
 ```json
 {
@@ -408,7 +411,7 @@ Current dynamic snapshot fields include:
 - `phase`
 - `random_seed`
 - `dice_roll_count`
-- `room_buy_in_eva`
+- `ticket_eva`
 - `has_rolled_current_turn`
 - `local_player_id`
 - `active_player_id`
@@ -454,12 +457,10 @@ When only one active player remains, it contains that player's `player_id`.
 At that point the match phase is `finished` and no player receives gameplay
 actions.
 
-The first successful `join_match` may set `room_buy_in_eva`; otherwise the
-server uses `50 EVA`. Each player starts with the match `room_buy_in_eva`.
-Development servers with client seed overrides enabled may also accept
-`random_seed` on the first `join_match`.
-Scaling terrain prices, rent, rewards, and other values from room buy-in is
-still deferred.
+Free-play matches always use the finite Average profile: a `0.5 EVA` ticket
+scale, `0.4 EVA` starting player balance, and funded jackpot and bank reserves.
+The client cannot override the economy. Development servers with client seed
+overrides enabled may accept `random_seed` on the first `join_match`.
 
 The first-join configuration path is temporary for development/debugging. Before
 launch, room buy-in and other room settings must be created through a Rooms API
@@ -616,16 +617,18 @@ includes only:
 
 The active player cannot end the turn until the rent obligation is paid.
 
-If the active player cannot afford the pending rent, the snapshot includes only:
+If the active player cannot afford the pending rent but liquidation can cover
+it, the snapshot includes only:
 
 ```json
-["request_accept_game_over"]
+["request_resolve_insolvency"]
 ```
 
-Accepting game over resolves the insufficient-rent state, transfers the
-eliminated player's remaining EVA, owned terrain, and owned special properties
-to the rent owner, clears the pending rent, and advances the turn cycle to the
-next active player.
+Resolving insolvency liquidates only enough eligible assets to pay the rent
+when possible. If the complete portfolio is insufficient, the snapshot instead
+includes only `request_declare_bankruptcy`. That command transfers the
+eliminated player's remaining EVA, owned terrain, delivered development,
+pending orders, and owned special properties to the rent owner.
 
 If that elimination leaves only one active player, the server emits
 `game_ended`, sets the match phase to `finished`, sets `winner_player_id` to the
@@ -867,14 +870,14 @@ emits:
 }
 ```
 
-### `request_accept_game_over`
+### `request_resolve_insolvency`
 
-Accepts the V1 insufficient-rent game-over resolution when the active player has
-a pending rent obligation they cannot afford. The command has no payload fields:
+Resolves a mandatory rent or negative-card obligation that exceeds the active
+player's current balance. The command has no payload fields:
 
 ```json
 {
-  "type": "request_accept_game_over",
+  "type": "request_resolve_insolvency",
   "match_id": "demo",
   "client_id": "client-b",
   "player_id": "player_2",
@@ -888,10 +891,25 @@ The server accepts the command only when:
 - the match is active
 - the requesting player is the active player
 - the player has already rolled this turn
-- the active player has a pending rent obligation
-- the active player's EVA balance is less than the pending rent
+- the active player has a pending rent or negative-card obligation
+- the active player's EVA balance is less than the obligation
+- liquidation of eligible assets can cover the complete obligation
 
-Accepted game-over event:
+When liquidation succeeds, detailed `asset_liquidated` events are followed by
+one `emergency_liquidation_completed` summary and the normal payment event. If
+the last liquidated asset is worth more than the remaining shortfall, its event
+records `liquidation_value_micro`, the smaller `credited_micro`, and the
+remainder in `bank_excess_micro`. The summary totals both credited value and
+bank excess. A successful emergency liquidation payment therefore leaves the
+player with zero spendable EVA without discarding the excess value.
+
+### `request_declare_bankruptcy`
+
+The server exposes this action instead of `request_resolve_insolvency` when its
+authoritative preflight proves that liquidating every eligible asset still
+cannot cover the mandatory obligation. It uses the same envelope without
+payload fields. Accepting it performs the applicable bank-creditor cleanup or
+player-creditor transfer and emits `player_eliminated`:
 
 ```json
 {

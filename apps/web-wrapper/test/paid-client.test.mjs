@@ -20,13 +20,17 @@ function paidPage({ payloadState = "ready", selectedWallet = walletAddress } = {
   const tokenClaims = Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + expiresIn }))
     .toString("base64url");
   if (payloadState !== "missing") {
-    stored.set("paid-key", JSON.stringify({
+    const payload = {
       authToken: `header.${tokenClaims}.signature`,
       authApiUrl: "https://auth.example.test",
       expectedChainId: 421614,
       wallet: { address: walletAddress },
       room: { gameId: "paid-room" },
-    }));
+    };
+    if (payloadState !== "missing_expiry") {
+      payload.authExpiresAt = new Date(Date.now() + expiresIn * 1000).toISOString();
+    }
+    stored.set("paid-key", JSON.stringify(payload));
   }
 
   function element(id) {
@@ -149,6 +153,14 @@ test("missing paid launch returns the player to room entry", async () => {
   assert.equal(page.element("paid-reconnect-panel").hidden, false);
   assert.equal(page.element("paid-reconnect-button").hidden, true);
   assert.match(page.element("paid-reconnect-room-link").href, /room-entry\.html/);
+});
+
+test("paid launch without its explicit expiry is rejected as incomplete", async () => {
+  const page = paidPage({ payloadState: "missing_expiry" });
+
+  assert.equal(page.element("paid-reconnect-panel").hidden, false);
+  assert.equal(page.element("paid-reconnect-button").hidden, true);
+  assert.match(page.element("paid-reconnect-status").textContent, /incomplete/i);
 });
 
 test("expired paid launch renews the same wallet session", async () => {

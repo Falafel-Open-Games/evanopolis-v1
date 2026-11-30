@@ -192,7 +192,7 @@ not decide whether payment is valid.
 ## Join Message
 
 Production joins should not include client-supplied `player_count`,
-`room_buy_in_eva`, or payment status.
+`ticket_eva`, or payment status.
 
 Suggested WebSocket message:
 

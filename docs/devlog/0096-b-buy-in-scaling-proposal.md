@@ -35,7 +35,7 @@ finite match-economy proposal while preserving the relative values in the raw
 - Final confirmation of which monetary values scale.
 - Protocol fixed-point representation and UI precision policy.
 - Final-prize ranking percentages and referral/burn accounting details.
-- Whether legacy 50-EVA matches need compatibility support.
+- Whether pre-tier 50-EVA matches need compatibility support.
 
 The current positive-only Luck and negative-only Destiny deck assignment was
 confirmed as an implementation mismatch with the intended mixed decks, but it

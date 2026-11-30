@@ -21,8 +21,6 @@ import type {
 import type { RevisionedMatchEvent } from "../multiplayer-core/types.js";
 import type { EvanopolisEntryFeeTier } from "./economy-profile.js";
 
-export const EvanopolisStartingBalanceEva = 50;
-
 export type EvanopolisPlayerStatus = "active" | "game_over";
 
 export interface EvanopolisPlayerState {
@@ -68,8 +66,8 @@ export interface EvanopolisMatchState {
   readonly match_id: string;
   readonly random_seed: string;
   readonly dice_roll_count: number;
-  readonly room_buy_in_eva: number;
-  readonly entry_fee_tier: EvanopolisEntryFeeTier | null;
+  readonly ticket_eva: number;
+  readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: number;
   readonly player_starting_balance_micro: number;
   readonly raw_eva_scale_micro: number;
@@ -89,15 +87,15 @@ export interface EvanopolisMatchState {
   readonly pending_rent: EvanopolisPendingRent | null;
   readonly pending_card_resolution: EvanopolisPendingCardResolution | null;
   readonly dice: EvanopolisDiceState | null;
-  readonly jailed_player_ids?: readonly string[];
+  readonly jailed_player_ids: readonly string[];
 }
 
 export interface EvanopolisDefinition {
   readonly match_id: string;
   readonly ruleset_id: "evanopolis_v1";
   readonly random_seed_commitment: string;
-  readonly room_buy_in_eva: number;
-  readonly entry_fee_tier: EvanopolisEntryFeeTier | null;
+  readonly ticket_eva: number;
+  readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: number;
   readonly player_starting_balance_micro: number;
   readonly raw_eva_scale_micro: number;
@@ -114,8 +112,8 @@ export interface EvanopolisSnapshot {
   readonly random_seed_commitment: string;
   readonly random_seed_reveal?: string;
   readonly dice_roll_count: number;
-  readonly room_buy_in_eva: number;
-  readonly entry_fee_tier: EvanopolisEntryFeeTier | null;
+  readonly ticket_eva: number;
+  readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: number;
   readonly jackpot_balance_micro: number;
   readonly bank_reserve_micro: number;

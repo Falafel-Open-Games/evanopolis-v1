@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MatchRegistry } from "../../src/index.js";
+import { MatchRegistry, MatchSession } from "../../src/index.js";
 import type {
   CommandEnvelope,
   MatchContext,
@@ -361,4 +361,17 @@ test("rules rejection does not increment revision", () => {
     assert.equal(result.reason, "fake_rules_rejection");
   }
   assert.equal(match.getRevision(), 3);
+});
+
+test("persisted matches require the current format without hydration", () => {
+  const match = createMatch();
+  const current = match.persistedState();
+  const superseded = { ...current, format_version: 1 };
+
+  assert.equal(current.format_version, 2);
+  assert.equal(current.turn_deadline_at, null);
+  assert.throws(
+    () => MatchSession.restore(superseded as never, new FakeRulesAdapter()),
+    /persisted_match_identity_mismatch/
+  );
 });

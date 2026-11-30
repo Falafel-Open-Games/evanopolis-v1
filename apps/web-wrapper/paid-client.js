@@ -18,7 +18,6 @@ const config = {
   match_id: pageParams.get("match_id") || "",
   client_id: pageParams.get("client_id") || generatedClientId(),
   player_count: normalizedPlayerCount(pageParams.get("player_count")),
-  room_buy_in_eva: normalizedRoomBuyIn(pageParams.get("room_buy_in_eva")),
   language: pageParams.get("language") || "en",
   auto_join: pageParams.get("auto_join") || "1",
   paid_launch_key: pageParams.get("paid_launch_key") || "",
@@ -53,13 +52,6 @@ function normalizedPlayerCount(value) {
   return [2, 3, 4, 5, 6].includes(playerCount) ? String(playerCount) : "3";
 }
 
-function normalizedRoomBuyIn(value) {
-  const roomBuyIn = Number(value);
-  return Number.isInteger(roomBuyIn) && roomBuyIn >= 1 && roomBuyIn <= 1000
-    ? String(roomBuyIn)
-    : "50";
-}
-
 function readPaidLaunchPayload() {
   if (config.paid_launch_key === "") {
     return null;
@@ -71,6 +63,7 @@ function readPaidLaunchPayload() {
 function paidLaunchState() {
   const payload = readPaidLaunchPayload();
   if (payload === null || typeof payload.authToken !== "string"
+    || typeof payload.authExpiresAt !== "string"
     || typeof payload.wallet?.address !== "string") {
     return "missing";
   }
@@ -78,20 +71,11 @@ function paidLaunchState() {
 }
 
 function paidTokenExpiry(payload) {
-  if (typeof payload.authExpiresAt === "string") {
-    const expiresAt = Date.parse(payload.authExpiresAt);
-    if (Number.isFinite(expiresAt)) {
-      return expiresAt;
-    }
-  }
-
-  try {
-    const encodedClaims = payload.authToken.split(".")[1];
-    const claims = JSON.parse(window.atob(encodedClaims.replace(/-/g, "+").replace(/_/g, "/")));
-    return Number.isFinite(claims.exp) ? claims.exp * 1000 : 0;
-  } catch {
+  if (typeof payload.authExpiresAt !== "string") {
     return 0;
   }
+  const expiresAt = Date.parse(payload.authExpiresAt);
+  return Number.isFinite(expiresAt) ? expiresAt : 0;
 }
 
 function gameUrl() {
@@ -102,7 +86,6 @@ function gameUrl() {
     match_id: config.match_id,
     client_id: config.client_id,
     player_count: config.player_count,
-    room_buy_in_eva: config.room_buy_in_eva,
     language: config.language,
     auto_join: config.auto_join,
     paid_launch_key: config.paid_launch_key,

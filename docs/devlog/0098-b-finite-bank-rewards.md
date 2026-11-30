@@ -23,7 +23,7 @@ award more than the match bank can fund.
 - Snapshots continue to publish the authoritative remaining
   `bank_reserve_micro`, including after exhaustion and reconnect hydration.
 
-Legacy free play has no funded economy tier or initial bank allocation. It
+pre-tier free play has no funded economy tier or initial bank allocation. It
 therefore preserves its existing reward behavior for compatibility rather than
 silently changing all free matches to zero-reward games. Finite-bank behavior
 activates when a paid room selects an approved economy tier.

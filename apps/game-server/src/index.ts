@@ -16,10 +16,7 @@ export type {
   RulesCommandOutcome,
   RulesInitialStateOptions
 } from "./multiplayer-core/types.js";
-export {
-  EvanopolisRulesAdapter,
-  EvanopolisStartingBalanceEva
-} from "./evanopolis-rules/evanopolis-rules-adapter.js";
+export { EvanopolisRulesAdapter } from "./evanopolis-rules/evanopolis-rules-adapter.js";
 export type {
   EvanopolisCardDeckDefinition,
   EvanopolisCardDeckId,

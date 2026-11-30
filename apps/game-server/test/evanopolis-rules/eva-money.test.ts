@@ -41,7 +41,7 @@ test("exact EVA ratios reject values that would require rounding", () => {
   assert.throws(() => exactEvaRatio(1, 1, 0), /denominator must be a positive safe integer/);
 });
 
-test("legacy display balances are derived from authoritative micro-EVA mutations", () => {
+test("display balances are derived from authoritative micro-EVA mutations", () => {
   const players = creditPlayer(
     [{
       player_id: "player_1",
