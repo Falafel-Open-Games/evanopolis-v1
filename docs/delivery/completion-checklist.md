@@ -13,7 +13,8 @@ progress and acceptance are visible to everyone.
 
 - [ ] Hold one rules signoff session and record the final decisions for the
   jackpot, final prize distribution, turn timer, card values and bank reserve,
-  mortgages, and any remaining special property behavior.
+  automatic liquidation and insolvency, and any remaining special property
+  behavior.
 - [x] Use the blockchain flow as the only production ticket payment path.
 - [ ] Mark every other requested idea as included in V1 or deferred after V1.
 
