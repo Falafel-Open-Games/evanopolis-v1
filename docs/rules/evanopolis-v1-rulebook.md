@@ -436,8 +436,7 @@ presentation, and idempotency requirements.
 ## 16. Current Operational Limitations
 
 - Jackpot draws and payouts are not implemented.
-- Deterministic remainder allocation for custom-ticket bank payments, referral
-  treasury settlement, and external burn execution are not implemented.
+- Referral treasury settlement and external burn execution are not implemented.
 - Persisted second/third-place ranking and final-prize payouts are not
   implemented.
 - Automatic emergency liquidation and the approved player-creditor and

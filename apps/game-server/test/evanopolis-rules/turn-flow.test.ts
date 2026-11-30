@@ -68,10 +68,13 @@ function expectedBankDistribution(
   initial_jackpot_micro = 0,
   initial_bank_reserve_micro = 0
 ) {
-  const referral_amount_micro = gross_amount_micro * 3 / 10;
-  const burn_amount_micro = gross_amount_micro / 10;
-  const jackpot_amount_micro = gross_amount_micro / 10;
-  const bank_reserve_amount_micro = gross_amount_micro / 2;
+  const referral_amount_micro = Math.floor(gross_amount_micro * 3 / 10);
+  const burn_amount_micro = Math.floor(gross_amount_micro / 10);
+  const jackpot_amount_micro = Math.floor(gross_amount_micro / 10);
+  const bank_reserve_amount_micro = gross_amount_micro
+    - referral_amount_micro
+    - burn_amount_micro
+    - jackpot_amount_micro;
   return {
     type: "bank_payment_distributed",
     source_type,
@@ -1725,6 +1728,89 @@ test("player can order owned terrain development and pays importer commission", 
     },
     expectedBankDistribution(1_800_000, "development_order", "order_1")
   ]);
+});
+
+test("custom-ticket development preserves the remainder after importer commission", () => {
+  const rules = new EvanopolisRulesAdapter();
+  const context: MatchContext = activeContext(6);
+  const state: EvanopolisMatchState = {
+    match_id: "demo",
+    random_seed: seedForRolls([[3, 4]]),
+    dice_roll_count: 0,
+    room_buy_in_eva: 0.01,
+    entry_fee_tier: "custom",
+    ticket_micro: 10_000,
+    player_starting_balance_micro: 8_000,
+    raw_eva_scale_micro: 160,
+    jackpot_balance_micro: 2_000,
+    bank_reserve_micro: 2_000,
+    referral_balance_micro: 0,
+    burned_eva_micro: 0,
+    active_player_index: 1,
+    has_rolled_current_turn: false,
+    players: [
+      {
+        player_id: "player_1",
+        position: 7,
+        status: "active",
+        eva_balance: 0.008,
+        eva_balance_micro: 8_000
+      },
+      {
+        player_id: "player_2",
+        position: 0,
+        status: "active",
+        eva_balance: 0.008,
+        eva_balance_micro: 8_000
+      }
+    ],
+    card_decks: [],
+    terrain_ownership: [
+      {
+        space_id: "terrain_asuncion_1",
+        owner_player_id: "player_1"
+      }
+    ],
+    special_property_ownership: [
+      {
+        space_id: "special_importer_1",
+        owner_player_id: "player_2"
+      }
+    ],
+    terrain_developments: [],
+    development_orders: [],
+    next_development_order_index: 1,
+    pending_rent: null,
+    pending_card_resolution: null,
+    dice: null
+  };
+
+  const order_result = rules.handleCommand(
+    state,
+    command({
+      type: "request_order_development",
+      seen_revision: context.revision,
+      payload: {
+        space_id: "terrain_asuncion_1"
+      }
+    }),
+    context
+  );
+
+  assert.equal(order_result.accepted, true);
+  if (!order_result.accepted) {
+    return;
+  }
+  assert.equal(order_result.state.players[0]?.eva_balance_micro, 7_680);
+  assert.equal(order_result.state.players[1]?.eva_balance_micro, 8_032);
+  assert.equal(order_result.state.referral_balance_micro, 86);
+  assert.equal(order_result.state.burned_eva_micro, 28);
+  assert.equal(order_result.state.jackpot_balance_micro, 2_028);
+  assert.equal(order_result.state.bank_reserve_micro, 2_146);
+  assert.deepEqual(
+    order_result.events?.[2],
+    expectedBankDistribution(288, "development_order", "order_1", 2_000, 2_000)
+  );
 });
 
 test("player can still order owned terrain development without importer ownership", () => {

@@ -362,7 +362,7 @@ under an older economy.
   when necessary, and never make the reserve negative.
 - [x] A reward drawn with an empty bank resolves with a zero payout and clear
   player-facing feedback.
-- [ ] Every bank-directed gameplay payment uses the approved deterministic
+- [x] Every bank-directed gameplay payment uses the approved deterministic
   floor-and-remainder split, including custom tickets after Importer commission.
 - [ ] At game end, the complete remaining bank reserve becomes the final-prize
   pool; the bank retains nothing.
