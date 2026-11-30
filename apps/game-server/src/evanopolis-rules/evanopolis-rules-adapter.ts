@@ -26,8 +26,12 @@ import {
 import { rollDice } from "./dice.js";
 import { drawJackpot } from "./jackpot.js";
 import {
+  developmentEligibleTerrainCount,
   deliverDevelopmentOrdersForPlayer,
+  hasPendingDevelopmentOrderForSpace,
+  MaxPendingDevelopmentOrdersPerPlayer,
   nextDevelopmentOrderForSpace,
+  pendingDevelopmentOrderCount,
   spaceById,
   type EvanopolisDevelopmentOrder,
   type EvanopolisTerrainOwnership
@@ -75,7 +79,6 @@ import {
   activePlayers,
   addJailedPlayer,
   availableActions,
-  isPlayerInOwnPostRollPhase,
   isPlayerJailed,
   nextActivePlayerIndex,
   removeJailedPlayer,
@@ -797,10 +800,11 @@ export class EvanopolisRulesAdapter
         reason: "player_game_over"
       };
     }
-    if (isPlayerInOwnPostRollPhase(state, player.player_id)) {
+    const active_player = state.players[state.active_player_index];
+    if (active_player?.player_id === player.player_id) {
       return {
         accepted: false,
-        reason: "post_roll_resolution_required"
+        reason: "development_only_between_turns"
       };
     }
     const space_id = command.payload.space_id;
@@ -822,6 +826,29 @@ export class EvanopolisRulesAdapter
       return {
         accepted: false,
         reason: "property_not_owned"
+      };
+    }
+    if (pendingDevelopmentOrderCount(state.development_orders, player.player_id)
+      >= MaxPendingDevelopmentOrdersPerPlayer) {
+      return {
+        accepted: false,
+        reason: "development_order_limit_reached"
+      };
+    }
+    const eligible_terrain_count = developmentEligibleTerrainCount(
+      state.terrain_ownership,
+      state.terrain_developments,
+      state.development_orders,
+      player.player_id,
+      state.raw_eva_scale_micro
+    );
+    if (
+      hasPendingDevelopmentOrderForSpace(state.development_orders, player.player_id, space.space_id)
+      && eligible_terrain_count > 1
+    ) {
+      return {
+        accepted: false,
+        reason: "development_order_already_pending"
       };
     }
 

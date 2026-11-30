@@ -555,8 +555,11 @@ Paid but not-yet-delivered development orders are dynamic state:
 
 Orders debit EVA immediately. They do not affect rent or board development
 visuals until automatically delivered at the start of that player's turn.
-Voluntary cancellation is not available in V1. If the player no longer owns the
-terrain at delivery time, the server cancels and refunds the order.
+Each player may have at most two orders in this collection. They must target
+different terrain unless only one terrain owned by that player remains below
+level 5; in that case both may target it. Voluntary cancellation is not
+available in V1. If the player no longer owns the terrain at delivery time, the
+server cancels and refunds the order.
 
 ### `pending_rent`
 
@@ -634,22 +637,15 @@ If that elimination leaves only one active player, the server emits
 `game_ended`, sets the match phase to `finished`, sets `winner_player_id` to the
 last active player, and returns no available gameplay actions.
 
-Portfolio development ordering can appear in snapshots for non-active players
-and for the active player before rolling:
+Portfolio development ordering can appear only in snapshots for non-active
+players with fewer than two pending orders and an eligible terrain without an
+existing pending order:
 
 ```json
 ["request_order_development"]
 ```
 
-If the active player can both order development and roll, both actions may be
-present:
-
-```json
-["request_order_development", "request_roll"]
-```
-
-Ordering is intentionally unavailable during that player's own post-roll
-resolution/end-turn phase.
+The active player never receives this action, before or after rolling.
 
 ## Evanopolis Commands
 
@@ -757,12 +753,14 @@ The server accepts the command only when:
 - the requesting player owns the terrain
 - the terrain has room for another development level
 - the player has enough EVA to pay the next development order immediately
-- the player is either not the active turn player, or is the active player
-  before rolling
+- another player is currently active
+- the player has fewer than two pending development orders
+- that terrain has no pending development order from the player, unless it is
+  the player's only owned terrain that remains below level 5
 
-The command is rejected during the requesting player's own post-roll resolution
-phase. One order increments the target terrain by one future level. Level `0`
-to `1` orders a `container`; levels `1` to `5` order `machine_lot` increments.
+The command is rejected throughout the requesting player's own turn. One order
+increments the target terrain by one future level. Level `0` to `1` orders a
+`container`; levels `1` to `5` order `machine_lot` increments.
 
 Accepted order event:
 

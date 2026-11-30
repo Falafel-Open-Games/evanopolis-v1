@@ -344,6 +344,17 @@ func get_development_orders_for_space(space_id: String) -> Array[Dictionary]:
     return orders
 
 
+func get_local_player_development_order_count() -> int:
+    var count: int = 0
+    var order_records: Array = snapshot.get("development_orders", [])
+    for order_value: Variant in order_records:
+        assert(order_value is Dictionary)
+        var order: Dictionary = order_value as Dictionary
+        if str(order.get("player_id", "")) == local_player_id:
+            count += 1
+    return count
+
+
 func get_owner_player_id_for_space(space_id: String) -> String:
     var ownership_records: Array = snapshot.get("terrain_ownership", [])
     for ownership_value: Variant in ownership_records:

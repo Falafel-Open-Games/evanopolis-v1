@@ -1,6 +1,8 @@
 import type { MatchEvent } from "../multiplayer-core/types.js";
 import { buildEvanopolisBoardV1, type EvanopolisBoardSpace } from "./board-v1.js";
 
+export const MaxPendingDevelopmentOrdersPerPlayer = 2;
+
 export type EvanopolisDevelopmentKind = "container" | "machine_lot";
 
 export interface EvanopolisTerrainOwnership {
@@ -45,6 +47,16 @@ export function canOrderAnyDevelopment(
   eva_balance_micro: number,
   raw_eva_scale_micro: number
 ): boolean {
+  if (pendingDevelopmentOrderCount(development_orders, player_id) >= MaxPendingDevelopmentOrdersPerPlayer) {
+    return false;
+  }
+  const eligible_terrain_count = developmentEligibleTerrainCount(
+    terrain_ownership,
+    terrain_developments,
+    development_orders,
+    player_id,
+    raw_eva_scale_micro
+  );
   return terrain_ownership.some((ownership) => {
     if (ownership.owner_player_id !== player_id) {
       return false;
@@ -53,9 +65,54 @@ export function canOrderAnyDevelopment(
     if (space?.kind !== "terrain") {
       return false;
     }
+    if (
+      hasPendingDevelopmentOrderForSpace(development_orders, player_id, ownership.space_id)
+      && eligible_terrain_count > 1
+    ) {
+      return false;
+    }
     const order = nextDevelopmentOrderForSpace(terrain_developments, development_orders, player_id, space);
     return order !== null && eva_balance_micro >= order.price_micro;
   });
+}
+
+export function developmentEligibleTerrainCount(
+  terrain_ownership: readonly EvanopolisTerrainOwnership[],
+  terrain_developments: readonly EvanopolisTerrainDevelopment[],
+  development_orders: readonly EvanopolisDevelopmentOrder[],
+  player_id: string,
+  raw_eva_scale_micro: number
+): number {
+  return terrain_ownership.filter((ownership) => {
+    if (ownership.owner_player_id !== player_id) {
+      return false;
+    }
+    const space = spaceById(ownership.space_id, raw_eva_scale_micro);
+    return space?.kind === "terrain"
+      && nextDevelopmentOrderForSpace(
+        terrain_developments,
+        development_orders,
+        player_id,
+        space
+      ) !== null;
+  }).length;
+}
+
+export function pendingDevelopmentOrderCount(
+  development_orders: readonly EvanopolisDevelopmentOrder[],
+  player_id: string
+): number {
+  return development_orders.filter((order) => order.player_id === player_id).length;
+}
+
+export function hasPendingDevelopmentOrderForSpace(
+  development_orders: readonly EvanopolisDevelopmentOrder[],
+  player_id: string,
+  space_id: string
+): boolean {
+  return development_orders.some((order) =>
+    order.player_id === player_id && order.space_id === space_id
+  );
 }
 
 export function nextDevelopmentOrderForSpace(
