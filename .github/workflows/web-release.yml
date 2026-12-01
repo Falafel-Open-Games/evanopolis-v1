@@ -11,6 +11,9 @@ on:
       - scripts/cache-bust-godot-web-export.py
       - scripts/generate-release-manifest.sh
       - scripts/package-web-release.sh
+      - scripts/verify-release-pins.sh
+      - deploy/aws/quickstart/compose.yaml
+      - deploy/aws/quickstart/start.sh
   push:
     tags:
       - "v*"
@@ -23,9 +26,9 @@ env:
   GODOT_STATUS: stable
   GODOT_PROJECT_DIR: godot
   BUNDLE_VERSION: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref_name }}
-  TABLETOP_AUTH_SOURCE_REVISION: b977c5c0ec261b47cfbd77c8396170b0e2f00733
-  TABLETOP_AUTH_IMAGE: ghcr.io/falafel-open-games/tabletop-auth:sha-b977c5c0ec261b47cfbd77c8396170b0e2f00733
-  TABLETOP_AUTH_DIGEST: sha256:f29045f1ec89a28eb284922be924191bc451880ee610d0091bfbc429bacb78be
+  TABLETOP_AUTH_SOURCE_REVISION: 74bd7a81d2602c15d691c7c28820d9ad87692484
+  TABLETOP_AUTH_IMAGE: ghcr.io/falafel-open-games/tabletop-auth:sha-74bd7a81d2602c15d691c7c28820d9ad87692484
+  TABLETOP_AUTH_DIGEST: sha256:809ab1fd8f27b45159ee54e54d7121a7311dc296878985ccdef9090dba508b85
 
 jobs:
   build-release:
@@ -39,6 +42,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 24
+
+      - name: Verify immutable release pins
+        run: scripts/verify-release-pins.sh
+
+      - name: Install server dependencies
+        run: |
+          npm ci --prefix apps/game-server
+          npm ci --prefix apps/rooms-api
+
+      - name: Run game server tests
+        run: npm run test:all --prefix apps/game-server
+
+      - name: Run Rooms API tests
+        run: npm test --prefix apps/rooms-api
 
       - name: Install Godot
         shell: bash
@@ -166,6 +183,11 @@ jobs:
           rooms_image="ghcr.io/falafel-open-games/evanopolis-v1-rooms-api:sha-${GITHUB_SHA}"
           game_digest="$(docker buildx imagetools inspect "${game_image}" --format '{{.Manifest.Digest}}')"
           rooms_digest="$(docker buildx imagetools inspect "${rooms_image}" --format '{{.Manifest.Digest}}')"
+          auth_digest="$(docker buildx imagetools inspect "${TABLETOP_AUTH_IMAGE}" --format '{{.Manifest.Digest}}')"
+          if [[ "${auth_digest}" != "${TABLETOP_AUTH_DIGEST}" ]]; then
+            echo "Published tabletop-auth digest differs from the frozen release pin." >&2
+            exit 1
+          fi
           web_archive="dist/evanopolis-v1-web-${BUNDLE_VERSION}.tar.gz"
 
           scripts/generate-release-manifest.sh \
