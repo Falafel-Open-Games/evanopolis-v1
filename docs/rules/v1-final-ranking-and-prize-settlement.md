@@ -206,10 +206,10 @@ require acknowledgement to make settlement authoritative.
 
 ## 9. Implementation Slice
 
-The minimum complete implementation is listed below. Items 1 through 6 and the
-server-side snapshot/reconnect portion of item 8 are implemented. Client
-presentation, the authenticated settlement API, and their end-to-end
-acceptance remain open.
+The gameplay ranking and presentation implementation in items 1 through 8 and
+its focused tests are complete. Item 9 belongs to the separate settlement
+evidence/API delivery milestone; its consuming system performs external
+transfers.
 
 1. Persist elimination order when bankruptcy eliminates a player.
 2. Derive complete standings when only one active player remains.

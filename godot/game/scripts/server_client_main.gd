@@ -17,6 +17,7 @@ const DiceControllerScript: GDScript = preload("res://game/scripts/dice_controll
 const GameClientViewModelScript: GDScript = preload("res://game/scripts/game_client_view_model.gd")
 const GameServerClientScript: GDScript = preload("res://game/scripts/game_server_client.gd")
 const GameServerConfigScript: GDScript = preload("res://game/scripts/game_server_config.gd")
+const FinalResultsPresenterScript: GDScript = preload("res://game/scripts/final_results_presenter.gd")
 const JackpotPresenterScript: GDScript = preload("res://game/scripts/jackpot_presenter.gd")
 const PlayerPawnLayerScript: GDScript = preload("res://game/scripts/player_pawn_layer.gd")
 const PortfolioPresenterScript: GDScript = preload("res://game/scripts/portfolio_presenter.gd")
@@ -60,6 +61,7 @@ var container_layer: Variant
 var dice_controller: Variant
 var has_hydrated_snapshot_camera: bool = false
 var game_server_client: Variant
+var final_results_presenter: Variant
 var jackpot_presenter: Variant
 var has_sent_join: bool = false
 var has_joined_once: bool = false
@@ -171,6 +173,7 @@ func _ready() -> void:
     _create_container_layer()
     _create_region_label_chair_controller()
     _create_overlay()
+    _create_final_results_presenter()
     _create_jackpot_presenter()
     _create_presentation_queue()
     _create_server_client()
@@ -322,6 +325,13 @@ func _create_jackpot_presenter() -> void:
     jackpot_presenter.name = "JackpotPresenter"
     add_child(jackpot_presenter)
     jackpot_presenter.setup(server_overlay, view_model)
+
+
+func _create_final_results_presenter() -> void:
+    final_results_presenter = FinalResultsPresenterScript.new()
+    final_results_presenter.name = "FinalResultsPresenter"
+    add_child(final_results_presenter)
+    final_results_presenter.setup(server_overlay, view_model, config.language)
 
 
 func _create_player_status_bar() -> void:
@@ -1450,6 +1460,8 @@ func _refresh_overlay() -> void:
         or (connection_state == "connecting" and has_joined_once)
     )
     var is_terminal_notice: bool = connection_state == "match_unavailable"
+    final_results_presenter.refresh()
+    var has_final_results: bool = final_results_presenter.is_visible()
     if is_terminal_notice:
         _hide_interaction_panels()
         _hide_portfolio_panel()
@@ -1479,6 +1491,11 @@ func _refresh_overlay() -> void:
     _refresh_property_decision_panel(presentation_busy)
     _refresh_player_status_bar(presentation_busy)
     _refresh_portfolio_panel()
+    if has_final_results:
+        _hide_interaction_panels()
+        _hide_portfolio_panel()
+        player_status_bar.close_players_popup()
+        player_status_bar.visible = false
 
 
 func _refresh_overlay_presentation(is_terminal_notice: bool) -> void:
