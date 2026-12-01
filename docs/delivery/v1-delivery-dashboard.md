@@ -2,7 +2,7 @@
 
 Status: **canonical execution dashboard**  
 Baseline frozen: 2026-11-30  
-Progress: **10 of 13 milestones complete; 3 remaining**
+Progress: **12 of 13 milestones complete; 1 remaining**
 
 This is the single operational source for answering “what remains for V1?”.
 The rulebook remains authoritative for game rules and the completion checklist
@@ -35,8 +35,8 @@ progress counting happen here.
 | V1-08 | Final ranking and prize settlement | ✅ Complete | The server persists elimination order and one immutable final settlement, combines and zeros the locked fund, remaining reserve, and unawarded jackpot, and allocates exact `60/40` or `50/30/20` awards with first-place remainder. The approved shared results screen renders the authoritative standings for two through six players in English, Spanish, and Portuguese. A completed local two-player match verified identical results for both clients, exact game-balance/prize totals, browser refresh, and reopening from the same link. |
 | V1-09 | Settlement evidence and query API | ✅ Complete | AWS acceptance returned schema-v2 evidence for the final paid match with both wallets, gross/net payment logs, referrer hints, ranking, awards, admission referral, gameplay referral, burn, RNG commitment/reveal, zero conservation delta, and stable SHA-256 identity. The compact journal returned all 137 authoritative revisions, and transactional discovery returned the match once at cursor `1`. Evanopolis records evidence and never executes external transfers. |
 | V1-10 | Active-match persistence and recovery | ✅ Complete | PostgreSQL persists every accepted authoritative transition before broadcast and rejects stale stored revisions. Automated restart coverage proves that state and an in-progress turn survive without replay. A live two-player match with properties, delivered and pending developments, cards, Jail, balances, and 85 revisions was restarted against the same PostgreSQL database: both clients recovered their seats and exact state, no transition was duplicated, and the active player received a fresh 90-second deadline because nobody could act during the outage. Ordinary player reconnects continue using the original deadline. |
-| V1-11 | Final production acceptance | 🟡 In progress | The December 1 final-build paid match covered room entry through settlement, reconnect and wallet reauthentication, synchronized timers and logs, timeout, cards, Jail, jackpot, finite-bank partial rewards, development, bankruptcy, ranking, result recovery, sound, three languages, Chrome/Brave, iPhone SE widths, and real Android wallet sign-in. No blocking or accepted cosmetic limitation was found. Remaining: exercise one bank-funded emergency liquidation on AWS and one real mobile-wallet payment/admission. See [the acceptance record](2026-12-01-final-aws-acceptance.md). |
-| V1-12 | Frozen release package | 🟡 In progress | The tag workflow packages the deterministic web archive, checksums, manifests, and immutable server images. Release-pin integrity rejects drift between AWS compose, quickstart, and the manifest auth image; release validation covers the game server, Rooms API, settlement consumer, deployment verifier, wrapper, and Godot. The settlement consumer, executable HTTP/assets/WebSocket evidence checker, digest-only quickstart, and backup/upgrade/rollback runbook are complete. Remaining: create one frozen RC tag, inspect its draft assets and checksums, run the verifier against the deployed candidate, and attach the resulting evidence. |
+| V1-11 | Final production acceptance | ✅ Complete | The December 1 final-build paid match covered room entry through settlement, reconnect and wallet reauthentication, synchronized timers and logs, timeout, cards, Jail, jackpot, finite-bank partial rewards, development, bankruptcy, ranking, result recovery, sound, three languages, Chrome/Brave, and iPhone SE widths. Follow-up acceptance on build `oqqqymzy` used a real mobile wallet in Brave on Android to create and pay for a room, obtain its verified paid seat, and enter a three-player match with two desktop clients. In that match, the authenticated journal proved a bank-funded emergency liquidation of four developments, exact shortfall credit and excess forfeiture, complete negative-card payment, continued solvency, and no elimination. No blocking or accepted cosmetic limitation was found. See [the acceptance record](2026-12-01-final-aws-acceptance.md). |
+| V1-12 | Frozen release package | ✅ Complete | Public prerelease [`v1.0.0-rc.3`](https://github.com/Falafel-Open-Games/evanopolis-v1/releases/tag/v1.0.0-rc.3) freezes source revision `e1cb24b989d1`, build `oqqqymzy`, checksummed web, deployment-verifier, settlement-consumer, manifests, and digest-pinned game, Rooms API, and tabletop-auth images. Every packaged checksum passed. The verifier shipped inside the release passed against the official AWS deployment for auth, rooms, exact game and wrapper versions, JS/WASM/PCK assets, and the WebSocket protocol; its `release-deployment-evidence.json` is attached to the release. The digest-only quickstart and audited backup, upgrade, and rollback runbook complete the operator package. |
 | V1-13 | Client deployment and final handoff | ⬜ Pending | Deploy the pinned package entirely on client-controlled infrastructure, run end-to-end smoke checks, confirm operator access to logs/diagnostics, deliver source/artifacts/licenses/known limitations, and obtain final acceptance. |
 
 ## Tracked Delivery Artifacts
@@ -51,11 +51,9 @@ milestones to the fixed count.
 
 ## Remaining Execution Order
 
-The remaining count is fixed at three milestones:
+The remaining count is fixed at one milestone:
 
-1. `V1-11` — final production acceptance;
-2. `V1-12` — frozen release package;
-3. `V1-13` — client deployment and final handoff.
+1. `V1-13` — client deployment and final handoff.
 
 Work may overlap when safe, but completing a subtask does not renumber the
 queue. When a milestone closes, its status changes in place and the remaining
@@ -79,8 +77,7 @@ automation belong to `V1-12`. They are not additional milestones.
 
 ## Next Action
 
-Complete the two remaining `V1-11` checks recorded in the December 1 acceptance
-record, then freeze `V1-12`. The V1-12 package includes `V1-09-RC`, the dry-run
-settlement consumer reference. The consuming system, not Evanopolis, executes
-post-match transfers.
+Use the frozen `V1-12` package for the client-controlled deployment and handoff
+in `V1-13`. The consuming system, not Evanopolis, executes post-match
+transfers.
 
