@@ -584,6 +584,11 @@ func _test_portfolio_order_button_sends_development_order(server_client: Node) -
     assert(list_container != null)
 
     _assert_true(not unavailable_hint_label.visible, "portfolio hides unavailable hint when ordering is available")
+    _assert_equal(
+        order_button.size_flags_horizontal,
+        Control.SIZE_EXPAND_FILL,
+        "portfolio order button fills footer width"
+    )
     _assert_equal(order_button.text, "SELECT TERRAIN", "portfolio order button waits for selection")
     _assert_true(order_button.disabled, "portfolio order button disabled before selection")
 

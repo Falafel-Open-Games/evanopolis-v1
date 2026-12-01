@@ -64,6 +64,7 @@ vertical_alignment = 1
 unique_name_in_owner = true
 custom_minimum_size = Vector2(214, 36)
 layout_mode = 2
+size_flags_horizontal = 3
 theme_type_variation = &"PropertyPrimaryButton"
 theme_override_constants/content_margin_left = 16
 theme_override_constants/content_margin_right = 16

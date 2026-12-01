@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 
 const launcherSource = readFileSync(new URL("../paid-client.js", import.meta.url), "utf8");
+const paidClientHtml = readFileSync(new URL("../paid-client.html", import.meta.url), "utf8");
 const walletAddress = "0x20752daFA6AbB5AF33b5073Fa2A37cD37B552985";
 
 function paidPage({ payloadState = "ready", selectedWallet = walletAddress } = {}) {
@@ -130,6 +131,12 @@ test("valid paid launch waits for a player gesture", async () => {
   assert.equal(page.element("loading-panel").hidden, true);
   assert.equal(page.element("game-launch-panel").hidden, false);
   assert.equal(page.element("paid-reconnect-panel").hidden, true);
+});
+
+test("paid game frame is hidden in markup until the launch gesture", () => {
+  const gameFrameTag = paidClientHtml.match(/<iframe[\s\S]*?id="game-frame"[\s\S]*?>/)?.[0];
+  assert.ok(gameFrameTag);
+  assert.match(gameFrameTag, /\shidden(?:\s|>)/);
 });
 
 test("launch gesture requests fullscreen landscape and focuses the game", async () => {
