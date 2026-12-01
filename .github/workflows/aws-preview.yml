@@ -92,6 +92,8 @@ jobs:
           name: aws-preview-${{ github.sha }}
           path: |
             dist/evanopolis-v1-web-preview-*.tar.gz
+            dist/evanopolis-v1-deployment-verifier-preview-*.mjs
+            dist/evanopolis-v1-settlement-consumer-preview-*.tar.gz
             dist/web-release-manifest.json
             dist/SHA256SUMS
           if-no-files-found: error
@@ -127,6 +129,13 @@ jobs:
         with:
           name: aws-preview-${{ github.sha }}
           path: dist
+
+      - name: Verify downloaded release bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c SHA256SUMS
 
       - name: Wait for matching server images
         shell: bash
