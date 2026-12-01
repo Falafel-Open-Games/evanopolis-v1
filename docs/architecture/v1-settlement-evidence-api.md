@@ -95,6 +95,8 @@ approved referral treasury and burn destination addresses.
 
 - evidence exists only when the authoritative phase is `finished` and the
   immutable final settlement exists;
+- `finalized_revision` is the persisted `game_ended` event revision, so later
+  non-gameplay presence changes cannot alter the evidence digest;
 - every paid standing has exactly one admitted wallet and payment log;
 - reconnecting with different admission evidence is rejected;
 - ranking order and per-player amounts come directly from final settlement;

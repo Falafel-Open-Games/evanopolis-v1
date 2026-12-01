@@ -8,7 +8,11 @@ import WebSocket from "ws";
 import { EvanopolisRulesAdapter } from "../../src/evanopolis-rules/evanopolis-rules-adapter.js";
 import type { EvanopolisMatchState } from "../../src/evanopolis-rules/evanopolis-state.js";
 import { parseEvanopolisJoinConfiguration } from "../../src/evanopolis-rules/room-options.js";
-import type { MatchPersistence, PersistedMatch } from "../../src/multiplayer-core/match-persistence.js";
+import type {
+  MatchJournalEntry,
+  MatchPersistence,
+  PersistedMatch
+} from "../../src/multiplayer-core/match-persistence.js";
 import { createMatchWebSocketServer } from "../../src/multiplayer-core/websocket-server.js";
 import { createHealthServer } from "../../src/server.js";
 
@@ -25,6 +29,7 @@ interface TestClient {
 
 class MemoryMatchPersistence<State> implements MatchPersistence<State> {
   readonly matches = new Map<string, PersistedMatch<State>>();
+  readonly journals = new Map<string, MatchJournalEntry[]>();
   fail_load = false;
   fail_revision: number | undefined;
 
@@ -36,9 +41,26 @@ class MemoryMatchPersistence<State> implements MatchPersistence<State> {
     return match === undefined ? undefined : structuredClone(match);
   }
 
-  async save(match: PersistedMatch<State>): Promise<void> {
+  async loadJournal(match_id: string): Promise<readonly MatchJournalEntry[]> {
+    if (this.fail_load) {
+      throw new Error("simulated persistence load failure");
+    }
+    return structuredClone(this.journals.get(match_id) ?? []);
+  }
+
+  async save(match: PersistedMatch<State>, journal_entry?: MatchJournalEntry): Promise<void> {
     if (match.revision === this.fail_revision) {
       throw new Error("simulated persistence failure");
+    }
+    if (journal_entry !== undefined) {
+      const entries = this.journals.get(match.match_id) ?? [];
+      const existing = entries.find((entry) => entry.revision === journal_entry.revision);
+      if (existing !== undefined && JSON.stringify(existing) !== JSON.stringify(journal_entry)) {
+        throw new Error("match_journal_revision_conflict");
+      }
+      if (existing === undefined) {
+        this.journals.set(match.match_id, [...entries, structuredClone(journal_entry)]);
+      }
     }
     this.matches.set(match.match_id, structuredClone(match));
   }
@@ -111,6 +133,11 @@ test("connected active player is advanced when the turn deadline expires", async
     assert.deepEqual(snapshotAvailableActions(advanced), ["request_roll"]);
     assert.equal(persistence.matches.get("turn-timer-demo")?.revision, 4);
     assert.equal(typeof persistence.matches.get("turn-timer-demo")?.turn_deadline_at, "string");
+    assert.deepEqual(
+      persistence.journals.get("turn-timer-demo")?.map((entry) => entry.source),
+      ["seat_joined", "seat_joined", "player_command", "turn_timeout"]
+    );
+    assert.equal(persistence.journals.get("turn-timer-demo")?.[3]?.actor_player_id, "player_1");
   } finally {
     if (!player_one.is_closed) {
       player_one.socket.close();
@@ -274,7 +301,97 @@ test("settlement lookup requires authentication and returns immutable final evid
     assert.equal(first.status, 200);
     assert.equal(first.headers.get("cache-control"), "no-store");
     assert.deepEqual(await first.json(), await second.json());
+
+    const incomplete_journal = await fetch(
+      `http://127.0.0.1:${address.port}/v1/matches/final-evidence/journal`,
+      { headers }
+    );
+    assert.equal(incomplete_journal.status, 409);
+    assert.equal((await incomplete_journal.json()).reason, "journal_incomplete");
   } finally {
+    server.close();
+    await once(server, "close");
+  }
+});
+
+test("journal lookup returns compact authoritative transitions without client identifiers", async () => {
+  const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
+  const server = createMatchWebSocketServer({
+    service_name: "evanopolis-game-server",
+    build_version: "test",
+    default_player_count: 2,
+    rules: new EvanopolisRulesAdapter(),
+    parse_join_configuration: () => ({ player_count: 2 }),
+    persistence,
+    settlement_api_token: "test-settlement-token",
+    should_log_events: false
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  const socket_url = `ws://127.0.0.1:${address.port}/match`;
+  const player_one = await openClient(socket_url);
+  const player_two = await openClient(socket_url);
+
+  try {
+    await waitForMessage(player_one.messages, "connection_ready", () => true);
+    player_one.socket.send(JSON.stringify({
+      type: "join_match", match_id: "journal-demo", client_id: "client-a"
+    }));
+    await waitForMessage(player_one.messages, "join_accepted", () => true);
+    await waitForMessage(player_two.messages, "connection_ready", () => true);
+    player_two.socket.send(JSON.stringify({
+      type: "join_match", match_id: "journal-demo", client_id: "client-b"
+    }));
+    await waitForMessage(
+      player_one.messages,
+      "match_snapshot",
+      (message) => snapshotRevision(message) === 2
+    );
+    player_one.socket.send(JSON.stringify({
+      type: "request_roll",
+      match_id: "journal-demo",
+      client_id: "client-a",
+      player_id: "player_1",
+      seen_revision: 2,
+      payload: {}
+    }));
+    await waitForMessage(
+      player_one.messages,
+      "match_snapshot",
+      (message) => snapshotRevision(message) === 3
+    );
+
+    const base_url = `http://127.0.0.1:${address.port}/v1/matches/journal-demo/journal`;
+    assert.equal((await fetch(base_url)).status, 401);
+    const response = await fetch(base_url, {
+      headers: { authorization: "Bearer test-settlement-token" }
+    });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const body = await response.json() as {
+      current_revision: number;
+      entries: MatchJournalEntry[];
+    };
+    assert.equal(body.current_revision, 3);
+    assert.deepEqual(body.entries.map((entry) => entry.revision), [1, 2, 3]);
+    assert.deepEqual(body.entries.map((entry) => entry.source), [
+      "seat_joined",
+      "seat_joined",
+      "player_command"
+    ]);
+    assert.equal(body.entries[2]?.action.type, "request_roll");
+    assert.equal(body.entries[2]?.server_build_version, "test");
+    assert.ok((body.entries[2]?.events.length ?? 0) > 0);
+    assert.match(body.entries[2]?.state_sha256 ?? "", /^[0-9a-f]{64}$/);
+    assert.doesNotMatch(JSON.stringify(body), /client-a|client-b/);
+  } finally {
+    if (!player_one.is_closed) {
+      player_one.socket.close();
+    }
+    if (!player_two.is_closed) {
+      player_two.socket.close();
+    }
     server.close();
     await once(server, "close");
   }
