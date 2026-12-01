@@ -82,8 +82,8 @@ printf '%s\n' \
     "verification:" \
     "  automated_tests: PASSED" \
     "  clean_container_builds: PASSED" \
-    "  local_container_health: PASSED" \
-    "  staging_service_health: PASSED" \
+    "  local_container_health: NOT_RUN" \
+    "  staging_service_health: NOT_RUN" \
     "  staged_paid_two_player_path: NOT_RUN" \
     "  browser_desktop_entry: NOT_RUN" \
     "  browser_smartphone_entry: NOT_RUN" \

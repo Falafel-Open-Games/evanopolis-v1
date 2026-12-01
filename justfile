@@ -140,6 +140,10 @@ godot-web-export:
 package-web-release version revision output_dir="dist":
     scripts/package-web-release.sh "{{version}}" "{{revision}}" "{{output_dir}}"
 
+# Refuse a release when duplicated immutable auth pins have drifted.
+verify-release-pins:
+    scripts/verify-release-pins.sh
+
 # Serve the static web wrapper review page.
 serve-web-wrapper:
     python3 -m http.server 4173
