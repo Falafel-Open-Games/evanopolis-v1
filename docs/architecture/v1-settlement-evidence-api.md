@@ -142,6 +142,12 @@ previously attributed. The separate gameplay referral ledger remains owed to
 the client's external referral program. The external system also owns the
 approved gameplay-referral treasury and burn destination addresses.
 
+The raw rules do not define the beneficiaries or distribution policy for the
+aggregate gameplay referral ledger, and do not state that it shares recipients
+with the admission-time 2% affiliate allocation. Evanopolis proves only the
+reserved amount. Destination and beneficiary policy are external client-owned
+configuration and cannot change the immutable match evidence.
+
 ## Invariants
 
 - evidence exists only when the authoritative phase is `finished` and the
@@ -160,6 +166,14 @@ approved gameplay-referral treasury and burn destination addresses.
 
 The evidence hash is SHA-256 over the exact JSON serialization of the
 `evidence` object, excluding the hash field itself.
+
+## Reference consumer
+
+The repository includes a versioned, dependency-free
+[settlement consumer reference](../../examples/settlement-consumer/README.md).
+It demonstrates durable cursor handling, evidence and admission reconciliation,
+per-transfer idempotency, safe dry-run output, and delegation to a replaceable
+custody executor. It contains no signing key and is not itself a wallet.
 
 ## Persistence compatibility
 

@@ -144,6 +144,10 @@ package-web-release version revision output_dir="dist":
 verify-release-pins:
     scripts/verify-release-pins.sh
 
+# Validate the versioned external settlement consumer reference.
+settlement-consumer-test:
+    npm test --prefix examples/settlement-consumer
+
 # Serve the static web wrapper review page.
 serve-web-wrapper:
     python3 -m http.server 4173

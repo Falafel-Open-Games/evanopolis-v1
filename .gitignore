@@ -1,6 +1,7 @@
 *.blend[0-9]
 .env
 .secrets/
+settlement-consumer-state.json
 deploy/aws/quickstart/jwt-private.pem
 deploy/aws/quickstart/jwt-public.pem
 deploy/aws/quickstart/web/

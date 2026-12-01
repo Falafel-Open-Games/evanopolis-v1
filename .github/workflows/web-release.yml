@@ -6,6 +6,7 @@ on:
       - BUILD_VERSION
       - .github/workflows/web-release.yml
       - apps/web-wrapper/**
+      - examples/settlement-consumer/**
       - godot/**
       - justfile
       - scripts/cache-bust-godot-web-export.py
@@ -56,6 +57,9 @@ jobs:
 
       - name: Run Rooms API tests
         run: npm test --prefix apps/rooms-api
+
+      - name: Run settlement consumer reference tests
+        run: npm test --prefix examples/settlement-consumer
 
       - name: Install Godot
         shell: bash
