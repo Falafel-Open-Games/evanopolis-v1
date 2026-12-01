@@ -26,7 +26,21 @@ export interface PersistedMatch<State> {
 export interface MatchPersistence<State> {
   load(match_id: string): Promise<PersistedMatch<State> | undefined>;
   loadJournal(match_id: string): Promise<readonly MatchJournalEntry[]>;
+  listSettlements(after_cursor: string, limit: number): Promise<SettlementIndexPage>;
   save(match: PersistedMatch<State>, journal_entry?: MatchJournalEntry): Promise<void>;
+}
+
+export interface SettlementIndexItem {
+  readonly cursor: string;
+  readonly match_id: string;
+  readonly finalized_revision: number;
+  readonly finalized_at: string;
+}
+
+export interface SettlementIndexPage {
+  readonly items: readonly SettlementIndexItem[];
+  readonly next_cursor: string;
+  readonly has_more: boolean;
 }
 
 export type MatchJournalSource = "seat_joined" | "player_command" | "turn_timeout";

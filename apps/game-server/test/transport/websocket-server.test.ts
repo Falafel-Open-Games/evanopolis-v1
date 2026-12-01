@@ -11,7 +11,9 @@ import { parseEvanopolisJoinConfiguration } from "../../src/evanopolis-rules/roo
 import type {
   MatchJournalEntry,
   MatchPersistence,
-  PersistedMatch
+  PersistedMatch,
+  SettlementIndexItem,
+  SettlementIndexPage
 } from "../../src/multiplayer-core/match-persistence.js";
 import { createMatchWebSocketServer } from "../../src/multiplayer-core/websocket-server.js";
 import { createHealthServer } from "../../src/server.js";
@@ -30,6 +32,7 @@ interface TestClient {
 class MemoryMatchPersistence<State> implements MatchPersistence<State> {
   readonly matches = new Map<string, PersistedMatch<State>>();
   readonly journals = new Map<string, MatchJournalEntry[]>();
+  readonly settlements: SettlementIndexItem[] = [];
   fail_load = false;
   fail_revision: number | undefined;
 
@@ -48,6 +51,19 @@ class MemoryMatchPersistence<State> implements MatchPersistence<State> {
     return structuredClone(this.journals.get(match_id) ?? []);
   }
 
+  async listSettlements(after_cursor: string, limit: number): Promise<SettlementIndexPage> {
+    if (this.fail_load) {
+      throw new Error("simulated persistence load failure");
+    }
+    const rows = this.settlements.filter((item) => BigInt(item.cursor) > BigInt(after_cursor));
+    const items = rows.slice(0, limit);
+    return {
+      items: structuredClone(items),
+      next_cursor: items.at(-1)?.cursor ?? after_cursor,
+      has_more: rows.length > limit
+    };
+  }
+
   async save(match: PersistedMatch<State>, journal_entry?: MatchJournalEntry): Promise<void> {
     if (match.revision === this.fail_revision) {
       throw new Error("simulated persistence failure");
@@ -60,6 +76,17 @@ class MemoryMatchPersistence<State> implements MatchPersistence<State> {
       }
       if (existing === undefined) {
         this.journals.set(match.match_id, [...entries, structuredClone(journal_entry)]);
+      }
+      if (
+        journal_entry.events.some((event) => event.type === "game_ended")
+        && !this.settlements.some((item) => item.match_id === match.match_id)
+      ) {
+        this.settlements.push({
+          cursor: String(this.settlements.length + 1),
+          match_id: match.match_id,
+          finalized_revision: journal_entry.revision,
+          finalized_at: journal_entry.occurred_at
+        });
       }
     }
     this.matches.set(match.match_id, structuredClone(match));
@@ -264,6 +291,20 @@ test("settlement lookup requires authentication and returns immutable final evid
   const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
   persistence.matches.set("active-evidence", settlementApiMatch("active-evidence", "active"));
   persistence.matches.set("final-evidence", settlementApiMatch("final-evidence", "finished"));
+  persistence.settlements.push(
+    {
+      cursor: "1",
+      match_id: "final-evidence",
+      finalized_revision: 7,
+      finalized_at: "2026-12-01T13:00:00.000Z"
+    },
+    {
+      cursor: "2",
+      match_id: "later-evidence",
+      finalized_revision: 12,
+      finalized_at: "2026-12-01T14:00:00.000Z"
+    }
+  );
   const server = createMatchWebSocketServer({
     service_name: "evanopolis-game-server",
     build_version: "test",
@@ -288,6 +329,36 @@ test("settlement lookup requires authentication and returns immutable final evid
     assert.equal(unauthorized.headers.get("www-authenticate"), "Bearer");
 
     const headers = { authorization: "Bearer test-settlement-token" };
+    const unauthorized_list = await fetch(`http://127.0.0.1:${address.port}/v1/settlements`);
+    assert.equal(unauthorized_list.status, 401);
+    const invalid_page = await fetch(
+      `http://127.0.0.1:${address.port}/v1/settlements?after=nope`,
+      { headers }
+    );
+    assert.equal(invalid_page.status, 400);
+    assert.equal((await invalid_page.json()).reason, "invalid_pagination");
+    const oversized_cursor = await fetch(
+      `http://127.0.0.1:${address.port}/v1/settlements?after=9223372036854775808`,
+      { headers }
+    );
+    assert.equal(oversized_cursor.status, 400);
+    const first_page_response = await fetch(
+      `http://127.0.0.1:${address.port}/v1/settlements?after=0&limit=1`,
+      { headers }
+    );
+    assert.equal(first_page_response.status, 200);
+    const first_page = await first_page_response.json();
+    assert.equal(first_page.items.length, 1);
+    assert.equal(first_page.items[0]?.match_id, "final-evidence");
+    assert.equal(first_page.next_cursor, "1");
+    assert.equal(first_page.has_more, true);
+    const second_page = await (
+      await fetch(`http://127.0.0.1:${address.port}/v1/settlements?after=1&limit=1`, { headers })
+    ).json();
+    assert.equal(second_page.items[0]?.match_id, "later-evidence");
+    assert.equal(second_page.next_cursor, "2");
+    assert.equal(second_page.has_more, false);
+
     const missing = await fetch(`${base_url}/missing-evidence`, { headers });
     assert.equal(missing.status, 404);
     assert.equal((await missing.json()).reason, "match_not_found");

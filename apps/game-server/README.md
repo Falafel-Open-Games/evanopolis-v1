@@ -140,6 +140,11 @@ final authoritative settlement. See
 [`docs/architecture/v1-settlement-evidence-api.md`](../../docs/architecture/v1-settlement-evidence-api.md)
 for the complete contract.
 
+Consumers discover finished matches through the cursor-paginated
+`GET /v1/settlements?after=<cursor>&limit=<1..100>` endpoint before retrieving
+each immutable settlement by id. Discovery, final state, and the `game_ended`
+journal entry are committed atomically.
+
 The same bearer token authorizes the compact authoritative match journal at
 `GET /v1/matches/:match_id/journal`. It is available during and after a match
 and records accepted transitions without snapshots, rejected commands, or
