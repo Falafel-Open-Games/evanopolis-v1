@@ -68,11 +68,21 @@ export class MatchSession<State, Snapshot, Definition> {
     return session;
   }
 
-  join(client_id: string, requested_seat_index?: number): JoinResult<Snapshot, Definition> {
+  join(
+    client_id: string,
+    requested_seat_index?: number,
+    admission_evidence?: PlayerSeat["admission_evidence"]
+  ): JoinResult<Snapshot, Definition> {
     const existing_player = this.players.find((player) => player.client_id === client_id);
     if (existing_player !== undefined) {
       if (requested_seat_index !== undefined && existing_player.seat_index !== requested_seat_index) {
         throw new Error("paid_seat_index_mismatch");
+      }
+      if (
+        admission_evidence !== undefined
+        && JSON.stringify(existing_player.admission_evidence) !== JSON.stringify(admission_evidence)
+      ) {
+        throw new Error("paid_admission_evidence_mismatch");
       }
       this.players = this.players.map((player) =>
         player.client_id === client_id ? { ...player, connected: true } : player
@@ -116,7 +126,8 @@ export class MatchSession<State, Snapshot, Definition> {
           player_id,
           client_id,
           seat_index,
-          connected: true
+          connected: true,
+          ...(admission_evidence === undefined ? {} : { admission_evidence })
         }
       ];
       if (this.players.length === this.player_count) {
@@ -284,7 +295,7 @@ export class MatchSession<State, Snapshot, Definition> {
 
   persistedState(): PersistedMatch<State> {
     return structuredClone({
-      format_version: 5 as const,
+      format_version: 6 as const,
       match_id: this.match_id,
       join_mode: this.join_mode,
       player_count: this.player_count,
@@ -301,7 +312,7 @@ export class MatchSession<State, Snapshot, Definition> {
 
   restoreFrom(persisted: PersistedMatch<State>, disconnect_all = false): void {
     if (
-      persisted.format_version !== 5
+      persisted.format_version !== 6
       || persisted.match_id !== this.match_id
       || persisted.join_mode !== this.join_mode
       || persisted.player_count !== this.player_count

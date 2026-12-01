@@ -368,10 +368,35 @@ test("persisted matches require the current format without hydration", () => {
   const current = match.persistedState();
   const superseded = { ...current, format_version: 4 };
 
-  assert.equal(current.format_version, 5);
+  assert.equal(current.format_version, 6);
   assert.equal(current.turn_deadline_at, null);
   assert.throws(
     () => MatchSession.restore(superseded as never, new FakeRulesAdapter()),
     /persisted_match_identity_mismatch/
+  );
+});
+
+test("paid admission evidence is durable and must match on reconnect", () => {
+  const match = createMatch();
+  const evidence = {
+    wallet_address: "0x0000000000000000000000000000000000000001",
+    payment_tx_hash: `0x${"a".repeat(64)}`,
+    payment_log_index: 2,
+    payment_block_number: 100,
+    payment_amount_token_atomic: "100000000000000000"
+  };
+
+  match.join("wallet:0x0000000000000000000000000000000000000001", 0, evidence);
+  assert.deepEqual(match.persistedState().players[0]?.admission_evidence, evidence);
+  assert.doesNotThrow(() => {
+    match.join("wallet:0x0000000000000000000000000000000000000001", 0, evidence);
+  });
+  assert.throws(
+    () => match.join(
+      "wallet:0x0000000000000000000000000000000000000001",
+      0,
+      { ...evidence, payment_block_number: 101 }
+    ),
+    /paid_admission_evidence_mismatch/
   );
 });

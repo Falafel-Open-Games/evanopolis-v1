@@ -163,6 +163,9 @@ export EVANOPOLIS_BUILD_VERSION="${build_version}"
 docker compose pull auth rooms game
 
 cp .env "${env_backup}"
+if ! grep -q '^EVANOPOLIS_SETTLEMENT_API_TOKEN=' .env; then
+    printf '\nEVANOPOLIS_SETTLEMENT_API_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env
+fi
 for variable_name in ROOMS_IMAGE GAME_IMAGE EVANOPOLIS_BUILD_VERSION; do
     sed -i "/^${variable_name}=/d" .env
 done

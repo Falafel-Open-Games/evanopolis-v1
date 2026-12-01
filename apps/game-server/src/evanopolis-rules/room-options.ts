@@ -95,6 +95,13 @@ export async function parseEvanopolisJoinConfiguration(
       join_mode: "paid_room",
       seat_client_id: `wallet:${admission_result.player.toLowerCase()}`,
       seat_index: admission_result.seat_index,
+      admission_evidence: {
+        wallet_address: admission_result.player.toLowerCase(),
+        payment_tx_hash: admission_result.tx_hash.toLowerCase(),
+        payment_log_index: admission_result.log_index,
+        payment_block_number: admission_result.block_number,
+        payment_amount_token_atomic: admission_result.amount
+      },
       initial_state_options: {
         ticket_eva: Number(formatEvaMicro(economy_profile.ticket_micro)),
         entry_fee_tier: economy_profile.entry_fee_tier,

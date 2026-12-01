@@ -38,7 +38,7 @@ function persistedMatch(
   marker: string
 ): PersistedMatch<{ marker: string }> {
   return {
-    format_version: 5,
+    format_version: 6,
     match_id,
     join_mode: "paid_room",
     player_count: 2,

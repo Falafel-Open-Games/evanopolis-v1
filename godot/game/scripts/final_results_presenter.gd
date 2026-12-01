@@ -118,6 +118,9 @@ func _build(settlement: Dictionary) -> void:
 
     content.add_child(HSeparator.new())
     content.add_child(_label(_copy("settled"), 12, Color(0.43, 0.41, 0.37, 1.0), false))
+    var match_id: String = str(settlement.get("match_id", ""))
+    assert(match_id != "")
+    content.add_child(_label("%s: %s" % [_copy("match_id"), match_id], 10, Color(0.50, 0.48, 0.44, 1.0), false))
 
 
 func _build_header() -> Control:
@@ -224,6 +227,7 @@ func _copy(key: String) -> String:
             "prize": "PRIZE",
             "total": "TOTAL DUE",
             "settled": "Final results recorded by the Evanopolis game server.",
+            "match_id": "Match ID",
             "you": "YOU",
             "player_name": "PLAYER",
         },
@@ -236,6 +240,7 @@ func _copy(key: String) -> String:
             "prize": "PREMIO",
             "total": "TOTAL A PAGAR",
             "settled": "Resultados finales registrados por el servidor de Evanopolis.",
+            "match_id": "ID de la partida",
             "you": "TÚ",
             "player_name": "JUGADOR",
         },
@@ -248,6 +253,7 @@ func _copy(key: String) -> String:
             "prize": "PRÊMIO",
             "total": "TOTAL DEVIDO",
             "settled": "Resultado final registrado pelo servidor do Evanopolis.",
+            "match_id": "ID da partida",
             "you": "VOCÊ",
             "player_name": "JOGADOR",
         },

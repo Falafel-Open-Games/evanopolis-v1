@@ -117,6 +117,7 @@ auth/payment service base URLs:
 EVANOPOLIS_ROOMS_API_URL=http://127.0.0.1:3001 \
 EVANOPOLIS_AUTH_API_URL=http://127.0.0.1:3000 \
 EVANOPOLIS_MATCH_DATABASE_URL=postgresql://evanopolis:password@127.0.0.1:5432/tabletop_auth \
+EVANOPOLIS_SETTLEMENT_API_TOKEN=replace-with-a-private-random-token \
 npm run serve
 ```
 
@@ -130,6 +131,14 @@ join and gameplay transition to PostgreSQL before broadcasting it. A restarted
 server restores the match when a player reconnects. If the database write
 fails, the transition is rolled back and rejected with
 `persistence_unavailable`; the server never broadcasts an uncommitted move.
+
+Finished settlement evidence is available to the external payout/audit system
+through `GET /v1/settlements/:match_id`. The endpoint requires
+`Authorization: Bearer $EVANOPOLIS_SETTLEMENT_API_TOKEN`, never mutates match or
+transaction state, and returns `409 settlement_not_final` until the match has a
+final authoritative settlement. See
+[`docs/architecture/v1-settlement-evidence-api.md`](../../docs/architecture/v1-settlement-evidence-api.md)
+for the complete contract.
 
 ## Contribution Notes
 

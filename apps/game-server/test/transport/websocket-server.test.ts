@@ -7,6 +7,7 @@ import test from "node:test";
 import WebSocket from "ws";
 import { EvanopolisRulesAdapter } from "../../src/evanopolis-rules/evanopolis-rules-adapter.js";
 import type { EvanopolisMatchState } from "../../src/evanopolis-rules/evanopolis-state.js";
+import { parseEvanopolisJoinConfiguration } from "../../src/evanopolis-rules/room-options.js";
 import type { MatchPersistence, PersistedMatch } from "../../src/multiplayer-core/match-persistence.js";
 import { createMatchWebSocketServer } from "../../src/multiplayer-core/websocket-server.js";
 import { createHealthServer } from "../../src/server.js";
@@ -226,6 +227,53 @@ test("unknown HTTP endpoint returns not_found", async () => {
       ok: false,
       reason: "not_found"
     });
+  } finally {
+    server.close();
+    await once(server, "close");
+  }
+});
+
+test("settlement lookup requires authentication and returns immutable final evidence", async () => {
+  const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
+  persistence.matches.set("active-evidence", settlementApiMatch("active-evidence", "active"));
+  persistence.matches.set("final-evidence", settlementApiMatch("final-evidence", "finished"));
+  const server = createMatchWebSocketServer({
+    service_name: "evanopolis-game-server",
+    build_version: "test",
+    default_player_count: 2,
+    rules: new EvanopolisRulesAdapter(),
+    parse_join_configuration: () => ({ player_count: 2 }),
+    persistence,
+    settlement_api_token: "test-settlement-token",
+    build_settlement_evidence: (persisted) => persisted.phase === "finished"
+      ? { schema_version: 1, match_id: persisted.match_id, revision: persisted.revision }
+      : undefined,
+    should_log_events: false
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+
+  try {
+    const address = server.address() as AddressInfo;
+    const base_url = `http://127.0.0.1:${address.port}/v1/settlements`;
+    const unauthorized = await fetch(`${base_url}/final-evidence`);
+    assert.equal(unauthorized.status, 401);
+    assert.equal(unauthorized.headers.get("www-authenticate"), "Bearer");
+
+    const headers = { authorization: "Bearer test-settlement-token" };
+    const missing = await fetch(`${base_url}/missing-evidence`, { headers });
+    assert.equal(missing.status, 404);
+    assert.equal((await missing.json()).reason, "match_not_found");
+
+    const active = await fetch(`${base_url}/active-evidence`, { headers });
+    assert.equal(active.status, 409);
+    assert.equal((await active.json()).reason, "settlement_not_final");
+
+    const first = await fetch(`${base_url}/final-evidence`, { headers });
+    const second = await fetch(`${base_url}/final-evidence`, { headers });
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get("cache-control"), "no-store");
+    assert.deepEqual(await first.json(), await second.json());
   } finally {
     server.close();
     await once(server, "close");
@@ -1684,7 +1732,16 @@ test("paid-room join enters the match after admission succeeds", async () => {
   const auth_api_address = auth_api.address() as AddressInfo;
   process.env.EVANOPOLIS_AUTH_API_URL = `http://127.0.0.1:${auth_api_address.port}`;
 
-  const server = createHealthServer();
+  const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
+  const server = createMatchWebSocketServer({
+    service_name: "evanopolis-game-server",
+    build_version: "test",
+    default_player_count: 3,
+    rules: new EvanopolisRulesAdapter(),
+    parse_join_configuration: parseEvanopolisJoinConfiguration,
+    persistence,
+    should_log_events: false
+  });
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
 
@@ -1730,6 +1787,13 @@ test("paid-room join enters the match after admission succeeds", async () => {
     assert.deepEqual(admission_requests, [
       "POST /payments/admission/check Bearer wallet-session-jwt"
     ]);
+    assert.deepEqual(persistence.matches.get("paid-demo")?.players[0]?.admission_evidence, {
+      wallet_address: "0x20752dafa6abb5af33b5073fa2a37cd37b552985",
+      payment_tx_hash: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      payment_log_index: 0,
+      payment_block_number: 100,
+      payment_amount_token_atomic: "100000000000000000"
+    });
 
     client.socket.close();
   } finally {
@@ -2569,6 +2633,25 @@ function createPersistentTestServer(
     ...(turn_timeout_ms === undefined ? {} : { turn_timeout_ms }),
     should_log_events: false
   });
+}
+
+function settlementApiMatch(
+  match_id: string,
+  phase: "active" | "finished"
+): PersistedMatch<EvanopolisMatchState> {
+  return {
+    format_version: 6,
+    match_id,
+    join_mode: "free_play",
+    player_count: 2,
+    phase,
+    revision: 7,
+    state: new EvanopolisRulesAdapter().createInitialState(match_id, 2),
+    players: [],
+    spectators: [],
+    recent_events: [],
+    turn_deadline_at: null
+  };
 }
 
 function publicRoomRecord(game_id: string, player_count: 2 | 3 | 4): Record<string, unknown> {
