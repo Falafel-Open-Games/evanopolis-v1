@@ -203,7 +203,10 @@ async function verifyBearerToken(
 
 function publicRoom(room: RoomRecord): PublicRoomRecord {
   const { created_by: _created_by, ...public_room } = room;
-  return public_room;
+  return {
+    ...public_room,
+    creator_referrer_address: room.created_by.toLowerCase()
+  };
 }
 
 function applyCors(config: RoomsApiConfig, request: IncomingMessage, response: ServerResponse): void {

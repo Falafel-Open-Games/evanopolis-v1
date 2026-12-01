@@ -16,6 +16,8 @@ function baseState(overrides: Partial<EvanopolisMatchState> = {}): EvanopolisMat
     ticket_eva: 50,
     entry_fee_tier: "custom",
     ticket_micro: 50_000_000,
+    admission_referral_micro_per_player: 0,
+    game_pool_micro_per_player: 50_000_000,
     player_starting_balance_micro: 50_000_000,
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,

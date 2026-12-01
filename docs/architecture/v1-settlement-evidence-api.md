@@ -81,7 +81,7 @@ returns the same evidence and SHA-256 digest.
 {
   "evidence_sha256": "64 lowercase hexadecimal characters",
   "evidence": {
-    "schema_version": 1,
+    "schema_version": 2,
     "match_id": "room id",
     "ruleset_id": "evanopolis_v1",
     "mode": "paid_room",
@@ -90,6 +90,8 @@ returns the same evidence and SHA-256 digest.
     "player_count": 3,
     "ticket_micro": 500000,
     "admitted_buy_in_micro": 1500000,
+    "admission_referral_micro": 30000,
+    "game_pool_micro": 1470000,
     "randomness": {
       "seed_commitment": "sha256 committed at match start",
       "seed_reveal": "server seed revealed after game end",
@@ -106,7 +108,10 @@ returns the same evidence and SHA-256 digest.
           "tx_hash": "0x...",
           "log_index": 3,
           "block_number": 123456,
-          "amount_token_atomic": "500000000000000000"
+          "amount_token_atomic": "500000000000000000",
+          "net_amount_token_atomic": "490000000000000000",
+          "referral_amount_token_atomic": "10000000000000000",
+          "potential_referrer": "0x..."
         },
         "gameplay_balance_micro": 100000,
         "prize_award_micro": 600000,
@@ -114,9 +119,11 @@ returns the same evidence and SHA-256 digest.
       }
     ],
     "allocations": {
-      "players_total_due_micro": 1200000,
+      "players_total_due_micro": 1170000,
       "referral_program_micro": 225000,
       "burn_micro": 75000,
+      "game_settlement_total_micro": 1470000,
+      "admission_referral_micro": 30000,
       "total_external_allocation_micro": 1500000,
       "conservation_delta_micro": 0
     }
@@ -128,9 +135,12 @@ returns the same evidence and SHA-256 digest.
 each standing to the wallet and exact on-chain admission log stored when that
 seat first joined. Free-play evidence uses `null` for wallet and payment.
 
-The referral amount is owed to the client's external referral program; V1 does
-not select individual referral recipients. The external system also owns the
-approved referral treasury and burn destination addresses.
+The admission referral amount was already credited by PaymentHandler and must
+not be paid again. `potential_referrer` is the hint supplied to the contract;
+the on-chain MultiLevelReferral mapping remains authoritative when a wallet was
+previously attributed. The separate gameplay referral ledger remains owed to
+the client's external referral program. The external system also owns the
+approved gameplay-referral treasury and burn destination addresses.
 
 ## Invariants
 
@@ -143,7 +153,9 @@ approved referral treasury and burn destination addresses.
 - ranking order and per-player amounts come directly from final settlement;
 - all numeric EVA accounting uses integer micro-EVA;
 - `players_total_due_micro + referral_program_micro + burn_micro` equals the
-  complete admitted buy-in; and
+  verified net game pool;
+- that game settlement plus `admission_referral_micro` equals the complete
+  gross admitted buy-in; and
 - `conservation_delta_micro` must be zero or evidence generation fails closed.
 
 The evidence hash is SHA-256 over the exact JSON serialization of the

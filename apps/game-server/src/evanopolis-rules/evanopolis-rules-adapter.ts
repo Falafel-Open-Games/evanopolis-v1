@@ -118,7 +118,14 @@ export class EvanopolisRulesAdapter
     // Only a custom tier takes its ticket from the options; a preset ticket is
     // checked against its tier just below.
     const custom_ticket_micro = entry_fee_tier === "custom" ? Number(options.ticket_micro) : undefined;
-    const economy_profile = economyProfileForTier(entry_fee_tier, custom_ticket_micro);
+    const requested_game_pool_micro = options.game_pool_micro_per_player === undefined
+      ? undefined
+      : Number(options.game_pool_micro_per_player);
+    const economy_profile = economyProfileForTier(
+      entry_fee_tier,
+      custom_ticket_micro,
+      requested_game_pool_micro
+    );
     const ticket_micro = economy_profile.ticket_micro;
     if (options.ticket_micro !== undefined && Number(options.ticket_micro) !== ticket_micro) {
       throw new Error(`Ticket micro amount does not match ${entry_fee_tier} economy`);
@@ -137,6 +144,8 @@ export class EvanopolisRulesAdapter
       ticket_eva,
       entry_fee_tier,
       ticket_micro,
+      admission_referral_micro_per_player: economy_profile.admission_referral_micro,
+      game_pool_micro_per_player: economy_profile.game_pool_micro,
       player_starting_balance_micro,
       raw_eva_scale_micro,
       jackpot_balance_micro,
@@ -323,6 +332,8 @@ export class EvanopolisRulesAdapter
       ticket_eva: state.ticket_eva,
       entry_fee_tier: state.entry_fee_tier,
       ticket_micro: state.ticket_micro,
+      admission_referral_micro_per_player: state.admission_referral_micro_per_player,
+      game_pool_micro_per_player: state.game_pool_micro_per_player,
       player_starting_balance_micro: state.player_starting_balance_micro,
       raw_eva_scale_micro: state.raw_eva_scale_micro,
       initial_jackpot_balance_micro: state.jackpot_balance_micro,
@@ -350,6 +361,8 @@ export class EvanopolisRulesAdapter
       ticket_eva: state.ticket_eva,
       entry_fee_tier: state.entry_fee_tier,
       ticket_micro: state.ticket_micro,
+      admission_referral_micro_per_player: state.admission_referral_micro_per_player,
+      game_pool_micro_per_player: state.game_pool_micro_per_player,
       jackpot_balance_micro: state.jackpot_balance_micro,
       bank_reserve_micro: state.bank_reserve_micro,
       final_prize_fund_micro: state.final_prize_fund_micro,

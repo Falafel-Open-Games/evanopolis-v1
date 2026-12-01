@@ -92,6 +92,8 @@ const PaymentRecoveryLookbackHours = 24;
 const PaymentVerificationRetryAttempts = 30;
 const PaymentVerificationRetryDelayMilliseconds = 2000;
 const ZeroAddress = "0x0000000000000000000000000000000000000000";
+const AffiliateReferrerStorageKey = "evanopolis.affiliateReferrer";
+const EthereumAddressPattern = /^0x[0-9a-fA-F]{40}$/;
 const LocalTunnelHostname = "evanopolis-wrapper-local.falafel.com.br";
 const EntryFeeTierPrices = { cheap: "0.1 EVA", average: "0.5 EVA", deluxe: "1 EVA" };
 // A custom ticket matches what the Rooms API accepts: 0.01 to 1000 EVA with at
@@ -176,6 +178,7 @@ const AdmissionNotices = {
 };
 
 const pageParams = new URLSearchParams(window.location.search);
+const affiliateReferrer = captureAffiliateReferrer(pageParams.get("referrer"));
 const configuredGameId = pageParams.get("game_id") || "";
 const configuredHostView = configuredGameId !== "" && pageParams.get("view") === "host";
 let authSession = null;
@@ -758,7 +761,7 @@ async function payTicket() {
       data: paymentInterface(["function play(uint256 amount, address potentialReferrer, bytes32 gameId)"])
         .encodeFunctionData("play", [
           BigInt(activeRoom.entry_fee_amount),
-          ZeroAddress,
+          paymentReferrerAddress(authSession.address),
           deriveGameIdBytes32(activeRoom.game_id),
         ]),
     });
@@ -1301,7 +1304,41 @@ function buildInviteUrl(gameId) {
   inviteParams.set("rooms_api_url", normalizedBaseUrl());
   inviteParams.set("auth_api_url", normalizedAuthBaseUrl());
   inviteParams.set("chain_id", expectedChainId());
+  const creatorReferrer = normalizedAffiliateAddress(
+    activeRoom?.creator_referrer_address ?? activeRoom?.created_by
+  );
+  const inviteReferrer = creatorReferrer ?? affiliateReferrer;
+  if (inviteReferrer !== null) {
+    inviteParams.set("referrer", inviteReferrer);
+  }
   return `${window.location.origin}${window.location.pathname}?${inviteParams.toString()}`;
+}
+
+function normalizedAffiliateAddress(value) {
+  if (typeof value !== "string") {
+    return null;
+  }
+  const candidate = value.trim();
+  if (!EthereumAddressPattern.test(candidate) || candidate.toLowerCase() === ZeroAddress) {
+    return null;
+  }
+  return candidate.toLowerCase();
+}
+
+function captureAffiliateReferrer(incomingValue) {
+  const incomingAddress = normalizedAffiliateAddress(incomingValue);
+  if (incomingAddress !== null) {
+    window.localStorage.setItem(AffiliateReferrerStorageKey, incomingAddress);
+    return incomingAddress;
+  }
+  return normalizedAffiliateAddress(window.localStorage.getItem(AffiliateReferrerStorageKey));
+}
+
+function paymentReferrerAddress(payerAddress) {
+  if (affiliateReferrer === null || affiliateReferrer === payerAddress.toLowerCase()) {
+    return ZeroAddress;
+  }
+  return affiliateReferrer;
 }
 
 function buildPaidLaunchUrl(payloadKey, room) {

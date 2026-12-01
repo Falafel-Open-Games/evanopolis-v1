@@ -69,3 +69,34 @@ test("happy path retries pending verification and resumes saved payments", () =>
   assert.match(resumeBody, /verifyManualPayment\(\{ retryPending: true \}\)/);
   assert.match(source, /renderAdmissionState\(\);\s+maybeResumeStoredPaymentVerification\(\);\s+}\s+\nfunction renderAdmissionState/);
 });
+
+test("paid flow preserves affiliate attribution across navigation", () => {
+  const captureBody = source.slice(
+    source.indexOf("function captureAffiliateReferrer"),
+    source.indexOf("function paymentReferrerAddress"),
+  );
+  const inviteBody = source.slice(
+    source.indexOf("function buildInviteUrl"),
+    source.indexOf("function normalizedAffiliateAddress"),
+  );
+
+  assert.match(source, /const AffiliateReferrerStorageKey = "evanopolis\.affiliateReferrer"/);
+  assert.match(captureBody, /window\.localStorage\.setItem\(AffiliateReferrerStorageKey, incomingAddress\)/);
+  assert.ok(captureBody.indexOf("incomingAddress") < captureBody.indexOf("window.localStorage.getItem"));
+  assert.match(inviteBody, /activeRoom\?\.creator_referrer_address \?\? activeRoom\?\.created_by/);
+  assert.match(inviteBody, /const inviteReferrer = creatorReferrer \?\? affiliateReferrer/);
+  assert.match(inviteBody, /inviteParams\.set\("referrer", inviteReferrer\)/);
+});
+
+test("payment submits the attributed referrer and rejects self-referral", () => {
+  const payBody = functionBody("payTicket", "readTokenBalance");
+  const referrerBody = source.slice(
+    source.indexOf("function paymentReferrerAddress"),
+    source.indexOf("function buildPaidLaunchUrl"),
+  );
+
+  assert.match(payBody, /paymentReferrerAddress\(authSession\.address\)/);
+  assert.doesNotMatch(payBody, /BigInt\(activeRoom\.entry_fee_amount\),\s+ZeroAddress/);
+  assert.match(referrerBody, /affiliateReferrer === payerAddress\.toLowerCase\(\)/);
+  assert.match(referrerBody, /return ZeroAddress/);
+});

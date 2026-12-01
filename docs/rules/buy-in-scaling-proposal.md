@@ -13,8 +13,9 @@ The client has approved three room ticket values:
 - `0.5 EVA`
 - `1 EVA`
 
-The V1 rule treats the room ticket as the player's total contribution to the
-match. The ticket is divided before play into:
+The V1 rule treats the room ticket as the player's gross contribution. The
+deployed payment contract credits `2%` to its affiliate program before the
+remaining `98%` enters the match. That verified net game pool is divided into:
 
 - the player's spendable starting balance;
 - an initial contribution to the shared jackpot; and
@@ -23,7 +24,7 @@ match. The ticket is divided before play into:
 The player's starting balance is therefore intentionally lower than the ticket
 price.
 
-V1 uses the following allocation:
+V1 uses the following allocation of the net game pool:
 
 - `80%` player starting balance;
 - `10%` initial jackpot contribution; and
@@ -34,32 +35,32 @@ These percentages are approved.
 The raw rules define a base economy with a `50 EVA` starting balance and this
 scaling formula:
 
-`scaled value = raw 50-EVA value × (room ticket / 50 EVA)`
+`scaled value = raw 50-EVA value × (net player starting balance / 50 EVA)`
 
 The implementation preserves the raw gameplay proportions while treating the
 approved `0.5 EVA` ticket as the normal/default tier. Under the approved
-allocation, that ticket gives the player a `0.4 EVA` starting
+allocation, that paid ticket gives the player a `0.392 EVA` starting
 balance. Prices and rewards are scaled from that spendable balance, not from
 the full ticket, so their relationship to the player's initial funds remains
 equivalent to the raw `50 EVA` economy.
 
 ## Implemented Profiles for the Approved Ticket Values
 
-| Room tier | Ticket | Player balance: 80% | Jackpot: 10% | Bank reserve: 10% |
-| --- | ---: | ---: | ---: | ---: |
-| Cheap | 0.1 EVA | 0.08 EVA | 0.01 EVA | 0.01 EVA |
-| Average / normal | 0.5 EVA | 0.4 EVA | 0.05 EVA | 0.05 EVA |
-| Deluxe | 1 EVA | 0.8 EVA | 0.1 EVA | 0.1 EVA |
+| Room tier | Gross ticket | Affiliate: 2% | Net game pool | Player: 80% net | Jackpot: 10% net | Bank: 10% net |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cheap | 0.1 EVA | 0.002 EVA | 0.098 EVA | 0.0784 EVA | 0.0098 EVA | 0.0098 EVA |
+| Average / normal | 0.5 EVA | 0.01 EVA | 0.49 EVA | 0.392 EVA | 0.049 EVA | 0.049 EVA |
+| Deluxe | 1 EVA | 0.02 EVA | 0.98 EVA | 0.784 EVA | 0.098 EVA | 0.098 EVA |
 
 The amounts in this table are contributed by each player. For a match with
 `N` paid seats:
 
-`initial jackpot = ticket × 10% × N`
+`initial jackpot = verified net game pool × 10% × N`
 
-`initial bank reserve = ticket × 10% × N`
+`initial bank reserve = verified net game pool × 10% × N`
 
 The `0.5 EVA` ticket replaces the raw `50 EVA` room as the player-facing normal
-tier. Its `0.4 EVA` player allocation becomes the reference starting balance
+tier. Its `0.392 EVA` paid player allocation becomes the reference starting balance
 for scaling terrain, development, rent, and Start rewards.
 
 ## Scaling Rule
@@ -67,7 +68,7 @@ for scaling terrain, development, rent, and Start rewards.
 Every amount that belongs to the playable match economy should be derived from
 the room ticket:
 
-`player starting balance = room ticket × 80%`
+`player starting balance = verified net game pool × 80%`
 
 `gameplay scale = player starting balance / 50 EVA`
 
@@ -86,19 +87,19 @@ machine counts, board positions, and jackpot odds.
 
 | City | Raw value | Cheap: 0.1 EVA | Normal: 0.5 EVA | Deluxe: 1 EVA |
 | --- | ---: | ---: | ---: | ---: |
-| Caracas | 1 EVA | 0.0016 EVA | 0.008 EVA | 0.016 EVA |
-| Asuncion | 2 EVA | 0.0032 EVA | 0.016 EVA | 0.032 EVA |
-| Ciudad del Este | 2 EVA | 0.0032 EVA | 0.016 EVA | 0.032 EVA |
-| Minsk | 3 EVA | 0.0048 EVA | 0.024 EVA | 0.048 EVA |
-| Siberia | 3 EVA | 0.0048 EVA | 0.024 EVA | 0.048 EVA |
-| Texas | 4 EVA | 0.0064 EVA | 0.032 EVA | 0.064 EVA |
+| Caracas | 1 EVA | 0.001568 EVA | 0.00784 EVA | 0.01568 EVA |
+| Asuncion | 2 EVA | 0.003136 EVA | 0.01568 EVA | 0.03136 EVA |
+| Ciudad del Este | 2 EVA | 0.003136 EVA | 0.01568 EVA | 0.03136 EVA |
+| Minsk | 3 EVA | 0.004704 EVA | 0.02352 EVA | 0.04704 EVA |
+| Siberia | 3 EVA | 0.004704 EVA | 0.02352 EVA | 0.04704 EVA |
+| Texas | 4 EVA | 0.006272 EVA | 0.03136 EVA | 0.06272 EVA |
 
 ### Development
 
 | Purchase | Raw value | Cheap: 0.1 EVA | Normal: 0.5 EVA | Deluxe: 1 EVA |
 | --- | ---: | ---: | ---: | ---: |
-| Hydro container | 2 EVA | 0.0032 EVA | 0.016 EVA | 0.032 EVA |
-| One machine lot | 1 EVA | 0.0016 EVA | 0.008 EVA | 0.016 EVA |
+| Hydro container | 2 EVA | 0.003136 EVA | 0.01568 EVA | 0.03136 EVA |
+| One machine lot | 1 EVA | 0.001568 EVA | 0.00784 EVA | 0.01568 EVA |
 
 Machine quantities remain unchanged: each lot still represents 50 machines,
 and a terrain still supports four lots.
@@ -107,19 +108,19 @@ and a terrain still supports four lots.
 
 | Property | Raw value | Cheap: 0.1 EVA | Normal: 0.5 EVA | Deluxe: 1 EVA |
 | --- | ---: | ---: | ---: | ---: |
-| Importer 1 | 5 EVA | 0.008 EVA | 0.04 EVA | 0.08 EVA |
-| Substation 1 | 6 EVA | 0.0096 EVA | 0.048 EVA | 0.096 EVA |
-| Private Workshop | 8 EVA | 0.0128 EVA | 0.064 EVA | 0.128 EVA |
-| Importer 2 | 5 EVA | 0.008 EVA | 0.04 EVA | 0.08 EVA |
-| Substation 2 | 6 EVA | 0.0096 EVA | 0.048 EVA | 0.096 EVA |
-| Cooling Plant | 10 EVA | 0.016 EVA | 0.08 EVA | 0.16 EVA |
+| Importer 1 | 5 EVA | 0.00784 EVA | 0.0392 EVA | 0.0784 EVA |
+| Substation 1 | 6 EVA | 0.009408 EVA | 0.04704 EVA | 0.09408 EVA |
+| Private Workshop | 8 EVA | 0.012544 EVA | 0.06272 EVA | 0.12544 EVA |
+| Importer 2 | 5 EVA | 0.00784 EVA | 0.0392 EVA | 0.0784 EVA |
+| Substation 2 | 6 EVA | 0.009408 EVA | 0.04704 EVA | 0.09408 EVA |
+| Cooling Plant | 10 EVA | 0.01568 EVA | 0.0784 EVA | 0.1568 EVA |
 
 ### Start Rewards
 
 | Event | Raw value | Cheap: 0.1 EVA | Normal: 0.5 EVA | Deluxe: 1 EVA |
 | --- | ---: | ---: | ---: | ---: |
-| Pass Start | 2 EVA | 0.0032 EVA | 0.016 EVA | 0.032 EVA |
-| Land exactly on Start | 3 EVA total | 0.0048 EVA total | 0.024 EVA total | 0.048 EVA total |
+| Pass Start | 2 EVA | 0.003136 EVA | 0.01568 EVA | 0.03136 EVA |
+| Land exactly on Start | 3 EVA total | 0.004704 EVA total | 0.02352 EVA total | 0.04704 EVA total |
 
 The free jackpot draw earned by passing or landing on Start is a count, not an
 EVA amount, so it does not scale.
@@ -170,9 +171,9 @@ Example for an empty Caracas terrain:
 
 | Tier | Terrain price | Level-0 rate | Rent |
 | --- | ---: | ---: | ---: |
-| Cheap | 0.0016 EVA | 50% | 0.0008 EVA |
-| Normal | 0.008 EVA | 50% | 0.004 EVA |
-| Deluxe | 0.016 EVA | 50% | 0.008 EVA |
+| Cheap | 0.001568 EVA | 50% | 0.000784 EVA |
+| Normal | 0.00784 EVA | 50% | 0.00392 EVA |
+| Deluxe | 0.01568 EVA | 50% | 0.00784 EVA |
 
 ## Other Monetary Values
 
@@ -302,11 +303,14 @@ approved tiers, and base rent reaches `0.0008 EVA`. Calculations involving
 percentage bonuses or purchase splits can require still smaller intermediate
 values.
 
-The implementation should not use binary floating-point values as the source
-of truth and should not round monetary operations to tenths of an EVA. The
-server should store authoritative balances and transaction amounts as integer
-atomic units and apply one documented rounding rule only when division cannot
-produce an exact atomic-unit result.
+The implementation does not use binary floating-point values as the source of
+truth and does not round monetary operations to tenths of an EVA. The server
+stores authoritative balances and transaction amounts as integer micro-EVA.
+The gross admission, verified net game pool, and initial 80/10/10 allocation
+must be exact. Gameplay-derived ratios (including scaled prices, rents,
+percentage bonuses, and importer commissions) round down only when the result
+contains a fraction of one micro-EVA. The untransferred fractional remainder
+stays with its source, so no ledger value is created or destroyed.
 
 The EVA token uses 18 decimal places in the current payment contract. The game
 protocol may either use those same atomic units or define a smaller fixed game
@@ -317,7 +321,8 @@ precision to explain every balance change.
 ## Room and Server Contract
 
 - The Rooms API remains authoritative for a paid room's ticket tier and amount.
-- The game server converts that authoritative ticket amount into the player's
+- The game server reconciles the authoritative gross ticket with the verified
+  `GamePlayed.netAmount`, then converts only that net pool into the player's
   starting balance, initial jackpot, initial bank reserve, and gameplay scale.
 - Paid clients must not be allowed to supply a different starting balance.
 - Every player in one match uses the same ticket, starting balance, price
@@ -343,16 +348,17 @@ The server now hydrates paid tiers from trusted room metadata, all free play
 uses the finite Average profile, and the protocol and Godot client exchange
 exact micro-EVA integers. No client-controlled fallback economy remains.
 
-Persisted matches use format version 2. Records from previous beta formats are
+Persisted matches use format version 7. Records from previous beta formats are
 rejected rather than hydrated or converted. V1 is a clean rollout and does not
 preserve active matches created under a superseded economy.
 
 ## Implementation and Remaining Acceptance Criteria
 
-- [x] A `0.1`, `0.5`, or `1 EVA` paid ticket produces a player balance of `0.08`,
-  `0.4`, or `0.8 EVA` respectively.
-- [x] Each configured paid seat contributes `10%` of its ticket to the initial jackpot and
-  `10%` to the initial bank reserve exactly once.
+- [x] A `0.1`, `0.5`, or `1 EVA` paid ticket credits its verified 2% affiliate
+  allocation and produces a net player balance of `0.0784`, `0.392`, or
+  `0.784 EVA` respectively.
+- [x] Each configured paid seat contributes `10%` of its verified net game pool
+  to the initial jackpot and `10%` to the initial bank reserve exactly once.
 - [x] The three tiers use `0.2×`, `1×`, and `2×` versions of one economy.
 - [x] Prices, rent, rewards, and balance transfers preserve the raw-rule
   proportions without floating-point drift.
@@ -377,7 +383,8 @@ preserve active matches created under a superseded economy.
 
 ## Approved Scope
 
-The `80 / 10 / 10` ticket allocation, Average default for free play, complete
+The 2% admission affiliate allocation, net-pool `80 / 10 / 10` allocation,
+Average default for free play, complete
 monetary scaling, dynamic display precision, integer micro-EVA protocol,
 three preset labels, custom ticket range, and clean beta rollout are approved.
 Jackpot, final prizes, insolvency, referral destination, and burn execution are

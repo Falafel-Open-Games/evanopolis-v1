@@ -6,6 +6,7 @@
 
 import {
   exactEvaRatio,
+  floorEvaRatio,
   evaMicroFromDecimal,
   type EvaMicroAmount
 } from "./eva-money.js";
@@ -16,6 +17,8 @@ export type EvanopolisPresetEntryFeeTier = Exclude<EvanopolisEntryFeeTier, "cust
 export interface EvanopolisEconomyProfile {
   readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: EvaMicroAmount;
+  readonly admission_referral_micro: EvaMicroAmount;
+  readonly game_pool_micro: EvaMicroAmount;
   readonly player_starting_balance_micro: EvaMicroAmount;
   readonly initial_jackpot_per_player_micro: EvaMicroAmount;
   readonly initial_bank_reserve_per_player_micro: EvaMicroAmount;
@@ -47,21 +50,31 @@ const MaxCustomTicketMicro = evaMicroFromDecimal("1000");
  */
 export function economyProfileForTier(
   entry_fee_tier: EvanopolisEntryFeeTier,
-  requested_ticket_micro?: EvaMicroAmount
+  requested_ticket_micro?: EvaMicroAmount,
+  requested_game_pool_micro?: EvaMicroAmount
 ): EvanopolisEconomyProfile {
   const ticket_micro = ticketMicroForTier(entry_fee_tier, requested_ticket_micro);
+  const game_pool_micro = requested_game_pool_micro ?? ticket_micro;
+  if (
+    !Number.isSafeInteger(game_pool_micro)
+    || game_pool_micro <= 0
+    || game_pool_micro > ticket_micro
+  ) {
+    throw new Error(`Invalid game pool amount: ${String(game_pool_micro)}`);
+  }
+  const admission_referral_micro = ticket_micro - game_pool_micro;
   const player_starting_balance_micro = exactEvaRatio(
-    ticket_micro,
+    game_pool_micro,
     PlayerAllocationNumerator,
     TicketAllocationDenominator
   );
   const initial_jackpot_per_player_micro = exactEvaRatio(
-    ticket_micro,
+    game_pool_micro,
     JackpotAllocationNumerator,
     TicketAllocationDenominator
   );
   const initial_bank_reserve_per_player_micro = exactEvaRatio(
-    ticket_micro,
+    game_pool_micro,
     BankReserveAllocationNumerator,
     TicketAllocationDenominator
   );
@@ -69,10 +82,10 @@ export function economyProfileForTier(
   const allocated_total = player_starting_balance_micro
     + initial_jackpot_per_player_micro
     + initial_bank_reserve_per_player_micro;
-  if (allocated_total !== ticket_micro) {
+  if (allocated_total !== game_pool_micro) {
     throw new Error(`Ticket allocation mismatch for ${entry_fee_tier}`);
   }
-  const raw_eva_scale_micro = exactEvaRatio(
+  const raw_eva_scale_micro = floorEvaRatio(
     player_starting_balance_micro,
     1,
     RawStartingBalanceEva
@@ -81,6 +94,8 @@ export function economyProfileForTier(
   return {
     entry_fee_tier,
     ticket_micro,
+    admission_referral_micro,
+    game_pool_micro,
     player_starting_balance_micro,
     initial_jackpot_per_player_micro,
     initial_bank_reserve_per_player_micro,

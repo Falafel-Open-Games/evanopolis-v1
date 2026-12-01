@@ -3,7 +3,7 @@
  * Owns static space metadata, prices, localized labels, and rent tables.
  */
 
-import { EvaMicroUnitsPerEva, exactEvaRatio, formatEvaMicro } from "./eva-money.js";
+import { EvaMicroUnitsPerEva, floorEvaRatio, formatEvaMicro } from "./eva-money.js";
 
 export const EvanopolisBoardSize = 36;
 
@@ -378,7 +378,7 @@ function buildTerrainDevelopmentRentTable(
       terrain_base_value_micro
       + (has_container ? container_price_micro : 0)
       + level_definition.machine_lot_count * machine_lot_price_micro;
-    const rent_micro = exactEvaRatio(total_invested_micro, level_definition.rent_rate_tenths, 10);
+    const rent_micro = floorEvaRatio(total_invested_micro, level_definition.rent_rate_tenths, 10);
     return {
       level: level_definition.level,
       build_label: level_definition.build_label,

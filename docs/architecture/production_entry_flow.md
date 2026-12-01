@@ -126,6 +126,14 @@ The wrapper uses:
 - `play(entry_fee_amount, potentialReferrer, chainGameId)` on
   PaymentOnlyGameAdapter.
 
+Affiliate links use the `referrer=0x...` query parameter. The wrapper preserves
+the current valid nonzero hint in browser storage and invitation links, rejects
+self-referral at payment time, and passes the attributed address as
+`potentialReferrer`. MultiLevelReferral remains the source of truth for the
+wallet's permanent first-referrer relationship. See
+[`v1-affiliate-attribution.md`](v1-affiliate-attribution.md) for the deployed
+contract configuration and the admission-versus-settlement reconciliation.
+
 The chain game id is:
 
 ```text
@@ -221,7 +229,8 @@ free-tier RPC; production operators should choose a plan that supports wider
   per wallet and room for reload continuity.
 - The wrapper vendors `ethers` for static ABI encoding and Keccak hashing. See
   `apps/web-wrapper/vendor/README.md`.
-- Rooms API public lookup does not expose `created_by`.
+- Rooms API public lookup omits the internal `created_by` field but exposes its
+  normalized `creator_referrer_address` projection for invitation attribution.
 - Successful payment verification is enforced by the game server through the
   paid-admission lookup before a wallet-owned player seat is assigned.
 - Player-facing free play begins at `free-entry.html` and launches

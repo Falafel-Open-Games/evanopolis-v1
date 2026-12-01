@@ -72,6 +72,7 @@ test("authenticated room creation stores canonical room metadata", async () => {
     const lookup_response = await getJson(`${base_url}/v0/rooms/${String(create_response.body.game_id)}`);
     assert.equal(lookup_response.status, 200);
     assert.equal(Object.hasOwn(lookup_response.body, "created_by"), false);
+    assert.equal(lookup_response.body.creator_referrer_address, "0xabc");
     assert.equal(lookup_response.body.game_id, create_response.body.game_id);
     assert.equal(lookup_response.body.creator_display_name, "Falafel Host");
     assert.equal(lookup_response.body.entry_fee_amount, "500000000000000000");

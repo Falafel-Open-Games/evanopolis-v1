@@ -411,8 +411,9 @@ Base room buy-in:
 Approved V1 room economy:
 - paid rooms use Cheap (`0.1 EVA`), Average (`0.5 EVA`), Deluxe (`1 EVA`), or a
   custom ticket from `0.01` through `1000 EVA` with at most two decimals
-- each ticket allocates `80%` player balance, `10%` initial jackpot, and `10%`
-  initial bank reserve
+- the payment contract credits `2%` of each paid ticket to its affiliate
+  program; the verified `98%` net game pool allocates `80%` player balance,
+  `10%` initial jackpot, and `10%` initial bank reserve
 - free play uses the Average gameplay economy without moving tokens
 - room metadata is authoritative and mismatched joins are rejected
 

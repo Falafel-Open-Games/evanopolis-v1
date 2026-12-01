@@ -33,6 +33,8 @@ async function joinPaidRoom(room: StubRoom): Promise<Awaited<ReturnType<typeof p
       player: Wallet,
       gameId: GameId,
       amount: room.entry_fee_amount,
+      netAmount: (BigInt(room.entry_fee_amount) * 98n / 100n).toString(),
+      potentialReferrer: "0x0000000000000000000000000000000000000009",
       txHash: `0x${"ab".repeat(32)}`,
       logIndex: 0,
       blockNumber: 1,
@@ -73,7 +75,8 @@ test("paid join builds a custom-ticket economy for a six-seat room", async () =>
   assert.deepEqual(result.initial_state_options, {
     ticket_eva: 2.75,
     entry_fee_tier: "custom",
-    ticket_micro: 2_750_000
+    ticket_micro: 2_750_000,
+    game_pool_micro_per_player: 2_695_000
   });
 });
 

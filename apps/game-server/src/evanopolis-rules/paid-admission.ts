@@ -7,6 +7,8 @@ export interface PaidAdmission {
   readonly player: string;
   readonly game_id: string;
   readonly amount: string;
+  readonly net_amount: string;
+  readonly potential_referrer: string;
   readonly tx_hash: string;
   readonly log_index: number;
   readonly block_number: number;
@@ -97,6 +99,12 @@ function parseAdmission(body: unknown, game_id: string, amount: string): PaidAdm
     || !/^0x[0-9a-fA-F]{40}$/.test(record.player)
     || record.gameId !== game_id
     || record.amount !== amount
+    || typeof record.netAmount !== "string"
+    || !/^[0-9]+$/.test(record.netAmount)
+    || BigInt(record.netAmount) <= 0n
+    || BigInt(record.netAmount) > BigInt(amount)
+    || typeof record.potentialReferrer !== "string"
+    || !/^0x[0-9a-fA-F]{40}$/.test(record.potentialReferrer)
     || typeof record.txHash !== "string"
     || !/^0x[0-9a-fA-F]{64}$/.test(record.txHash)
     || typeof record.logIndex !== "number"
@@ -115,6 +123,8 @@ function parseAdmission(body: unknown, game_id: string, amount: string): PaidAdm
     player: record.player,
     game_id,
     amount,
+    net_amount: record.netAmount,
+    potential_referrer: record.potentialReferrer.toLowerCase(),
     tx_hash: record.txHash,
     log_index: record.logIndex,
     block_number: record.blockNumber,

@@ -65,9 +65,8 @@ export async function parseEvanopolisJoinConfiguration(
     } catch {
       return "invalid_room_response";
     }
-    let economy_profile: EvanopolisEconomyProfile;
     try {
-      economy_profile = economyProfileForTier(room_result.entry_fee_tier, ticket_micro);
+      economyProfileForTier(room_result.entry_fee_tier, ticket_micro);
     } catch {
       return "room_ticket_mismatch";
     }
@@ -90,6 +89,28 @@ export async function parseEvanopolisJoinConfiguration(
     if (admission_result.seat_index >= room_result.player_count) {
       return "invalid_admission_response";
     }
+    let game_pool_micro_per_player: number;
+    try {
+      game_pool_micro_per_player = evaMicroFromTokenAtomic(admission_result.net_amount);
+    } catch {
+      return "invalid_admission_response";
+    }
+    let economy_profile: EvanopolisEconomyProfile;
+    try {
+      economy_profile = economyProfileForTier(
+        room_result.entry_fee_tier,
+        ticket_micro,
+        game_pool_micro_per_player
+      );
+    } catch {
+      return "room_ticket_mismatch";
+    }
+    if (
+      existing_match !== undefined
+      && existing_match.persistedState().state.game_pool_micro_per_player !== game_pool_micro_per_player
+    ) {
+      return "room_ticket_mismatch";
+    }
     return {
       player_count: room_result.player_count,
       join_mode: "paid_room",
@@ -100,12 +121,15 @@ export async function parseEvanopolisJoinConfiguration(
         payment_tx_hash: admission_result.tx_hash.toLowerCase(),
         payment_log_index: admission_result.log_index,
         payment_block_number: admission_result.block_number,
-        payment_amount_token_atomic: admission_result.amount
+        payment_amount_token_atomic: admission_result.amount,
+        payment_net_amount_token_atomic: admission_result.net_amount,
+        payment_potential_referrer: admission_result.potential_referrer
       },
       initial_state_options: {
         ticket_eva: Number(formatEvaMicro(economy_profile.ticket_micro)),
         entry_fee_tier: economy_profile.entry_fee_tier,
-        ticket_micro: economy_profile.ticket_micro
+        ticket_micro: economy_profile.ticket_micro,
+        game_pool_micro_per_player: economy_profile.game_pool_micro
       },
       log_fields: {
         mode: "paid_room",
