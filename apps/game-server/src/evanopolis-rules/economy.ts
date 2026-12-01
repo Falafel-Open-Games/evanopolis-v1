@@ -17,7 +17,7 @@ import type {
   EvanopolisSpecialPropertyOwnership
 } from "./evanopolis-state.js";
 import { creditPlayer } from "./player-ledger.js";
-import { exactEvaRatio, formatEvaMicro } from "./eva-money.js";
+import { floorEvaRatio, formatEvaMicro } from "./eva-money.js";
 
 export function ownerForSpace(state: EvanopolisMatchState, space_id: string): string | undefined {
   return state.terrain_ownership.find((ownership) => ownership.space_id === space_id)?.owner_player_id;
@@ -72,8 +72,8 @@ export function importerCommissionsForOrder(
     return [
       {
         owner_player_id: importer_1_owner,
-        amount_eva: Number(formatEvaMicro(exactEvaRatio(price_micro, 2, 10))),
-        amount_micro: exactEvaRatio(price_micro, 2, 10),
+        amount_eva: Number(formatEvaMicro(floorEvaRatio(price_micro, 2, 10))),
+        amount_micro: floorEvaRatio(price_micro, 2, 10),
         rate: 0.2
       }
     ];
@@ -83,16 +83,16 @@ export function importerCommissionsForOrder(
   if (importer_1_owner !== undefined) {
     commissions.push({
       owner_player_id: importer_1_owner,
-      amount_eva: Number(formatEvaMicro(exactEvaRatio(price_micro, 1, 10))),
-      amount_micro: exactEvaRatio(price_micro, 1, 10),
+      amount_eva: Number(formatEvaMicro(floorEvaRatio(price_micro, 1, 10))),
+      amount_micro: floorEvaRatio(price_micro, 1, 10),
       rate: 0.1
     });
   }
   if (importer_2_owner !== undefined) {
     commissions.push({
       owner_player_id: importer_2_owner,
-      amount_eva: Number(formatEvaMicro(exactEvaRatio(price_micro, 1, 10))),
-      amount_micro: exactEvaRatio(price_micro, 1, 10),
+      amount_eva: Number(formatEvaMicro(floorEvaRatio(price_micro, 1, 10))),
+      amount_micro: floorEvaRatio(price_micro, 1, 10),
       rate: 0.1
     });
   }
@@ -155,7 +155,7 @@ function effectiveRentMicroForTerrain(
   const base_rent_micro = baseRentMicroForTerrain(state, space_id);
   const special_multiplier_tenths = 10 + specialPropertyRentBonusTenths(state, owner_player_id);
   const monopoly_multiplier = hasFullLevelFiveCityMonopoly(state, owner_player_id, space.group_id) ? 2 : 1;
-  return exactEvaRatio(base_rent_micro, special_multiplier_tenths * monopoly_multiplier, 10);
+  return floorEvaRatio(base_rent_micro, special_multiplier_tenths * monopoly_multiplier, 10);
 }
 
 function specialPropertyRentBonusTenths(state: EvanopolisMatchState, owner_player_id: string): number {

@@ -368,7 +368,7 @@ test("persisted matches require the current format without hydration", () => {
   const current = match.persistedState();
   const superseded = { ...current, format_version: 4 };
 
-  assert.equal(current.format_version, 6);
+  assert.equal(current.format_version, 7);
   assert.equal(current.turn_deadline_at, null);
   assert.throws(
     () => MatchSession.restore(superseded as never, new FakeRulesAdapter()),

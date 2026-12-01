@@ -95,6 +95,8 @@ export interface EvanopolisMatchState {
   readonly ticket_eva: number;
   readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: number;
+  readonly admission_referral_micro_per_player: number;
+  readonly game_pool_micro_per_player: number;
   readonly player_starting_balance_micro: number;
   readonly raw_eva_scale_micro: number;
   readonly jackpot_balance_micro: number;
@@ -126,6 +128,8 @@ export interface EvanopolisDefinition {
   readonly ticket_eva: number;
   readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: number;
+  readonly admission_referral_micro_per_player: number;
+  readonly game_pool_micro_per_player: number;
   readonly player_starting_balance_micro: number;
   readonly raw_eva_scale_micro: number;
   readonly initial_jackpot_balance_micro: number;
@@ -146,6 +150,8 @@ export interface EvanopolisSnapshot {
   readonly ticket_eva: number;
   readonly entry_fee_tier: EvanopolisEntryFeeTier;
   readonly ticket_micro: number;
+  readonly admission_referral_micro_per_player: number;
+  readonly game_pool_micro_per_player: number;
   readonly jackpot_balance_micro: number;
   readonly bank_reserve_micro: number;
   readonly final_prize_fund_micro: number;

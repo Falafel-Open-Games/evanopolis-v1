@@ -110,6 +110,7 @@ Success response:
 {
   "game_id": "550e8400-e29b-41d4-a716-446655440000",
   "creator_display_name": "Falafel Host",
+  "creator_referrer_address": "0x20752dafa6abb5af33b5073fa2a37cd37b552985",
   "entry_fee_tier": "average",
   "entry_fee_amount": "500000000000000000",
   "player_count": 3,
@@ -118,8 +119,10 @@ Success response:
 }
 ```
 
-`created_by` is intentionally omitted so invite pages do not expose the
-creator wallet address.
+`created_by` is omitted. `creator_referrer_address` deliberately exposes the
+creator wallet in normalized form so the wrapper can attribute players who
+join through that creator's invitation. Existing on-chain first-referrer
+assignments cannot be replaced by this hint.
 
 `expires_at` prevents new paid-seat reservations after that time. It does not
 terminate a match that has already started. It is required on every room

@@ -9,7 +9,7 @@ import type {
 } from "./types.js";
 
 export interface PersistedMatch<State> {
-  readonly format_version: 6;
+  readonly format_version: 7;
   readonly match_id: string;
   readonly join_mode: "free_play" | "paid_room";
   readonly player_count: number;

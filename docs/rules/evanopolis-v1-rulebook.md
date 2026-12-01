@@ -62,11 +62,13 @@ micro-EVA and produces one durable, idempotent settlement.
    from `0.01` to `1000 EVA` with up to 2 decimals. Every ticket splits the
    same way, so a custom room plays like a preset one at its own scale. Free
    play currently uses the Average economy profile without charging a ticket.
-4. Each paid ticket is allocated as `80%` spendable player balance, `10%`
-   initial jackpot contribution, and `10%` initial bank reserve. The
-   corresponding starting player balances are `0.08`, `0.4`, and `0.8 EVA`.
-   Free play mirrors the Average profile balances for testing without moving
-   tokens.
+4. The deployed payment contract assigns `2%` of each paid ticket to its
+   on-chain affiliate program. Only the verified `98%` net amount enters the
+   closed match economy; that net pool is allocated as `80%` spendable player
+   balance, `10%` initial jackpot contribution, and `10%` initial bank reserve.
+   The resulting paid starting balances are `0.0784`, `0.392`, and `0.784 EVA`.
+   Free play has no on-chain affiliate payment and mirrors the nominal Average
+   profile (`0.4 / 0.05 / 0.05 EVA`) for testing without moving tokens.
 5. All terrain, special properties, containers, and machine lots begin under
    bank control.
 6. All pawns begin at Start.
@@ -81,7 +83,8 @@ reference values; the player UI displays the scaled values for the room.
 
 The approved [buy-in scaling rule](buy-in-scaling-proposal.md) and
 [V1 economy, admission, and scope signoff](v1-economy-admission-and-scope-signoff.md)
-define the implemented `80%` player / `10%` jackpot / `10%` bank allocation,
+define the implemented admission referral and net-pool `80%` player / `10%`
+jackpot / `10%` bank allocation,
 fixed-point gameplay scaling, finite-bank rewards, and bank-payment
 distribution. Blockchain ticket payment with server-verified wallet admission
 is the only paid-entry path in V1; prepaid account credit is not supported.

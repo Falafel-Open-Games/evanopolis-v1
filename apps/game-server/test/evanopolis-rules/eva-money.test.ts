@@ -5,6 +5,7 @@ import {
   evaMicroFromDecimal,
   evaMicroFromTokenAtomic,
   exactEvaRatio,
+  floorEvaRatio,
   formatEvaMicro
 } from "../../src/evanopolis-rules/eva-money.js";
 import { creditPlayer } from "../../src/evanopolis-rules/player-ledger.js";
@@ -39,6 +40,12 @@ test("exact EVA ratios reject values that would require rounding", () => {
   assert.equal(exactEvaRatio(evaMicroFromDecimal("0.5"), 8, 10), evaMicroFromDecimal("0.4"));
   assert.throws(() => exactEvaRatio(1, 1, 10), /not exact in micro-EVA/);
   assert.throws(() => exactEvaRatio(1, 1, 0), /denominator must be a positive safe integer/);
+});
+
+test("gameplay ratios floor fractional micro-EVA deterministically", () => {
+  assert.equal(floorEvaRatio(4_704, 6, 10), 2_822);
+  assert.equal(floorEvaRatio(7_840, 1, 50), 156);
+  assert.throws(() => floorEvaRatio(1, -1, 10), /non-negative safe integer/);
 });
 
 test("display balances are derived from authoritative micro-EVA mutations", () => {

@@ -18,12 +18,20 @@ test("paid settlement evidence binds ranked awards to wallets and payment logs",
   const players = first?.evidence.players as Record<string, unknown>[];
   assert.equal(players[0]?.wallet_address, walletAddress(1));
   assert.equal((players[0]?.payment as Record<string, unknown>).tx_hash, transactionHash(1));
-  assert.equal(players[0]?.total_due_micro, 700_000);
+  assert.equal(players[0]?.total_due_micro, 688_000);
+  assert.equal((players[0]?.payment as Record<string, unknown>).net_amount_token_atomic, "490000000000000000");
+  assert.equal((players[0]?.payment as Record<string, unknown>).referral_amount_token_atomic, "10000000000000000");
+  assert.equal(
+    (players[0]?.payment as Record<string, unknown>).potential_referrer,
+    "0x0000000000000000000000000000000000000009"
+  );
   assert.equal(players[1]?.wallet_address, walletAddress(2));
   assert.deepEqual(first?.evidence.allocations, {
-    players_total_due_micro: 900_000,
+    players_total_due_micro: 880_000,
     referral_program_micro: 75_000,
     burn_micro: 25_000,
+    game_settlement_total_micro: 980_000,
+    admission_referral_micro: 20_000,
     total_external_allocation_micro: 1_000_000,
     conservation_delta_micro: 0
   });
@@ -50,6 +58,7 @@ function finishedMatch(join_mode: "free_play" | "paid_room"): PersistedMatch<Eva
     ticket_eva: 0.5,
     entry_fee_tier: "average",
     ticket_micro: 500_000,
+    ...(join_mode === "paid_room" ? { game_pool_micro_per_player: 490_000 } : {}),
     random_seed: "settlement-evidence-seed"
   });
   const players = initial.players.map((player, index) => ({
@@ -63,7 +72,7 @@ function finishedMatch(join_mode: "free_play" | "paid_room"): PersistedMatch<Eva
     players,
     ["player_2"],
     {
-      locked_final_prize_fund_micro: 500_000,
+      locked_final_prize_fund_micro: join_mode === "paid_room" ? 480_000 : 500_000,
       remaining_bank_reserve_micro: 0,
       unawarded_jackpot_micro: 0,
       referral_balance_micro: 75_000,
@@ -71,7 +80,7 @@ function finishedMatch(join_mode: "free_play" | "paid_room"): PersistedMatch<Eva
     }
   );
   return {
-    format_version: 6,
+    format_version: 7,
     match_id: initial.match_id,
     join_mode,
     player_count: 2,
@@ -99,7 +108,9 @@ function finishedMatch(join_mode: "free_play" | "paid_room"): PersistedMatch<Eva
           payment_tx_hash: transactionHash(seat_index + 1),
           payment_log_index: seat_index,
           payment_block_number: 100 + seat_index,
-          payment_amount_token_atomic: "500000000000000000"
+          payment_amount_token_atomic: "500000000000000000",
+          payment_net_amount_token_atomic: "490000000000000000",
+          payment_potential_referrer: "0x0000000000000000000000000000000000000009"
         }
       })
     })),

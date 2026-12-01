@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { PersistedMatch } from "../multiplayer-core/match-persistence.js";
 import type { JsonValue, PlayerSeat } from "../multiplayer-core/types.js";
 import type { EvanopolisMatchState } from "./evanopolis-state.js";
+import { evaMicroFromTokenAtomic } from "./eva-money.js";
 
 export interface SettlementEvidenceEnvelope {
   readonly evidence_sha256: string;
@@ -34,7 +35,13 @@ export function buildSettlementEvidence(
         tx_hash: admission.payment_tx_hash,
         log_index: admission.payment_log_index,
         block_number: admission.payment_block_number,
-        amount_token_atomic: admission.payment_amount_token_atomic
+        amount_token_atomic: admission.payment_amount_token_atomic,
+        net_amount_token_atomic: admission.payment_net_amount_token_atomic,
+        referral_amount_token_atomic: (
+          BigInt(admission.payment_amount_token_atomic)
+          - BigInt(admission.payment_net_amount_token_atomic)
+        ).toString(),
+        potential_referrer: admission.payment_potential_referrer
       },
       gameplay_balance_micro: standing.gameplay_balance_micro,
       prize_award_micro: standing.prize_award_micro,
@@ -42,16 +49,39 @@ export function buildSettlementEvidence(
     };
   });
   const players_total_due_micro = players.reduce((total, player) => total + player.total_due_micro, 0);
-  const total_external_allocation_micro = players_total_due_micro
+  const game_settlement_total_micro = players_total_due_micro
     + settlement.referral_balance_micro
     + settlement.burned_eva_micro;
   const admitted_buy_in_micro = persisted.state.ticket_micro * settlement.player_count;
-  if (total_external_allocation_micro !== admitted_buy_in_micro) {
+  const game_pool_micro = persisted.state.game_pool_micro_per_player * settlement.player_count;
+  const admission_referral_micro = persisted.state.admission_referral_micro_per_player
+    * settlement.player_count;
+  const total_external_allocation_micro = game_settlement_total_micro + admission_referral_micro;
+  const paid_amounts = players.flatMap((player) => player.payment === null ? [] : [player.payment]);
+  const verified_paid_gross_micro = paid_amounts.reduce(
+    (total, payment) => total + evaMicroFromTokenAtomic(payment.amount_token_atomic),
+    0
+  );
+  const verified_paid_net_micro = paid_amounts.reduce(
+    (total, payment) => total + evaMicroFromTokenAtomic(payment.net_amount_token_atomic),
+    0
+  );
+  if (
+    game_settlement_total_micro !== game_pool_micro
+    || total_external_allocation_micro !== admitted_buy_in_micro
+    || (
+      persisted.join_mode === "paid_room"
+      && (
+        verified_paid_gross_micro !== admitted_buy_in_micro
+        || verified_paid_net_micro !== game_pool_micro
+      )
+    )
+  ) {
     throw new Error("settlement_evidence_conservation_mismatch");
   }
 
   const evidence: Readonly<Record<string, JsonValue>> = {
-    schema_version: 1,
+    schema_version: 2,
     match_id: persisted.match_id,
     ruleset_id: "evanopolis_v1",
     mode: persisted.join_mode,
@@ -60,6 +90,8 @@ export function buildSettlementEvidence(
     player_count: settlement.player_count,
     ticket_micro: persisted.state.ticket_micro,
     admitted_buy_in_micro,
+    admission_referral_micro,
+    game_pool_micro,
     randomness: {
       seed_commitment: createHash("sha256").update(persisted.state.random_seed, "utf8").digest("hex"),
       seed_reveal: persisted.state.random_seed,
@@ -71,6 +103,8 @@ export function buildSettlementEvidence(
       players_total_due_micro,
       referral_program_micro: settlement.referral_balance_micro,
       burn_micro: settlement.burned_eva_micro,
+      game_settlement_total_micro,
+      admission_referral_micro,
       total_external_allocation_micro,
       conservation_delta_micro: admitted_buy_in_micro - total_external_allocation_micro
     }
@@ -87,6 +121,8 @@ interface PaidAdmissionEvidence {
   readonly payment_log_index: number;
   readonly payment_block_number: number;
   readonly payment_amount_token_atomic: string;
+  readonly payment_net_amount_token_atomic: string;
+  readonly payment_potential_referrer: string;
 }
 
 function requiredPlayerSeat(players: readonly PlayerSeat[], player_id: string): PlayerSeat {
@@ -111,6 +147,13 @@ function requiredPaidAdmission(seat: PlayerSeat): PaidAdmissionEvidence {
     || !Number.isInteger(evidence.payment_block_number)
     || typeof evidence.payment_amount_token_atomic !== "string"
     || !/^[0-9]+$/.test(evidence.payment_amount_token_atomic)
+    || typeof evidence.payment_net_amount_token_atomic !== "string"
+    || !/^[0-9]+$/.test(evidence.payment_net_amount_token_atomic)
+    || evaMicroFromTokenAtomic(evidence.payment_net_amount_token_atomic) <= 0
+    || evaMicroFromTokenAtomic(evidence.payment_net_amount_token_atomic)
+      > evaMicroFromTokenAtomic(evidence.payment_amount_token_atomic)
+    || typeof evidence.payment_potential_referrer !== "string"
+    || !/^0x[0-9a-f]{40}$/.test(evidence.payment_potential_referrer)
   ) {
     throw new Error(`settlement_evidence_invalid_admission:${seat.player_id}`);
   }

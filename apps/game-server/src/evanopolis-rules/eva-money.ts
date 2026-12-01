@@ -91,6 +91,24 @@ export function exactEvaRatio(
   return product / denominator;
 }
 
+export function floorEvaRatio(
+  amount_micro: EvaMicroAmount,
+  numerator: number,
+  denominator: number
+): EvaMicroAmount {
+  assertSafeMicroAmount(amount_micro);
+  if (!Number.isSafeInteger(numerator) || numerator < 0) {
+    throw new Error(`EVA ratio numerator must be a non-negative safe integer: ${numerator}`);
+  }
+  if (!Number.isSafeInteger(denominator) || denominator <= 0) {
+    throw new Error("EVA ratio denominator must be a positive safe integer");
+  }
+
+  const product = amount_micro * numerator;
+  assertSafeMicroAmount(product);
+  return Math.floor(product / denominator);
+}
+
 function assertSafeMicroAmount(value: number): void {
   if (!Number.isSafeInteger(value)) {
     throw new Error(`EVA micro amount must be a safe integer: ${value}`);

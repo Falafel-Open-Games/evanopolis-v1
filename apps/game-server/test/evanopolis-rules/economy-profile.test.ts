@@ -48,6 +48,27 @@ test("raw 50-EVA prices scale from each tier's player starting balance", () => {
   assert.equal(formatEvaMicro(scaledMicroFromRawEva(average, 10)), "0.08");
 });
 
+test("paid economy allocates only the verified post-referral game pool", () => {
+  const profile = economyProfileForTier(
+    "cheap",
+    evaMicroFromDecimal("0.1"),
+    evaMicroFromDecimal("0.098")
+  );
+
+  assert.equal(formatEvaMicro(profile.admission_referral_micro), "0.002");
+  assert.equal(formatEvaMicro(profile.game_pool_micro), "0.098");
+  assert.equal(formatEvaMicro(profile.player_starting_balance_micro), "0.0784");
+  assert.equal(formatEvaMicro(profile.initial_jackpot_per_player_micro), "0.0098");
+  assert.equal(formatEvaMicro(profile.initial_bank_reserve_per_player_micro), "0.0098");
+  assert.equal(
+    profile.admission_referral_micro
+      + profile.player_starting_balance_micro
+      + profile.initial_jackpot_per_player_micro
+      + profile.initial_bank_reserve_per_player_micro,
+    profile.ticket_micro
+  );
+});
+
 test("initial jackpot and bank reserves accumulate once per admitted seat", () => {
   const average = economyProfileForTier("average");
   assert.equal(initialJackpotForMatch(average, 4), evaMicroFromDecimal("0.2"));

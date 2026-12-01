@@ -20,7 +20,9 @@ export interface RoomRecord extends CreateRoomRequest {
   readonly expires_at: string;
 }
 
-export type PublicRoomRecord = Omit<RoomRecord, "created_by">;
+export type PublicRoomRecord = Omit<RoomRecord, "created_by"> & {
+  readonly creator_referrer_address: string;
+};
 
 export interface AuthWhoamiResponse {
   readonly sub?: unknown;

@@ -1887,6 +1887,7 @@ test("paid-room join requires auth api configuration after room hydration", asyn
 });
 
 test("paid-room join enters the match after admission succeeds", async () => {
+  let client: TestClient | undefined;
   const previous_rooms_api_url = process.env.EVANOPOLIS_ROOMS_API_URL;
   const previous_auth_api_url = process.env.EVANOPOLIS_AUTH_API_URL;
   const room_requests: string[] = [];
@@ -1909,6 +1910,8 @@ test("paid-room join enters the match after admission succeeds", async () => {
       player: "0x20752daFA6AbB5AF33b5073Fa2A37cD37B552985",
       gameId: "paid-demo",
       amount: "100000000000000000",
+      netAmount: "98000000000000000",
+      potentialReferrer: "0x0000000000000000000000000000000000000009",
       txHash: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       logIndex: 0,
       blockNumber: 100,
@@ -1936,7 +1939,7 @@ test("paid-room join enters the match after admission succeeds", async () => {
   try {
     const address = server.address() as AddressInfo;
     const url = `ws://127.0.0.1:${address.port}/match`;
-    const client = await openClient(url);
+    client = await openClient(url);
     await waitForMessage(client.messages, "connection_ready", () => true);
 
     client.socket.send(
@@ -1954,9 +1957,11 @@ test("paid-room join enters the match after admission succeeds", async () => {
     const definition = await waitForMessage(client.messages, "match_definition", () => true);
     assert.equal(definitionField(definition, "entry_fee_tier"), "cheap");
     assert.equal(definitionField(definition, "ticket_micro"), 100_000);
-    assert.equal(definitionField(definition, "player_starting_balance_micro"), 80_000);
-    assert.equal(definitionField(definition, "initial_jackpot_balance_micro"), 20_000);
-    assert.equal(definitionField(definition, "initial_bank_reserve_micro"), 20_000);
+    assert.equal(definitionField(definition, "admission_referral_micro_per_player"), 2_000);
+    assert.equal(definitionField(definition, "game_pool_micro_per_player"), 98_000);
+    assert.equal(definitionField(definition, "player_starting_balance_micro"), 78_400);
+    assert.equal(definitionField(definition, "initial_jackpot_balance_micro"), 19_600);
+    assert.equal(definitionField(definition, "initial_bank_reserve_micro"), 19_600);
     const snapshot = await waitForMessage(
       client.messages,
       "match_snapshot",
@@ -1965,12 +1970,14 @@ test("paid-room join enters the match after admission succeeds", async () => {
     assert.equal(snapshotPlayers(snapshot).length, 2);
     assert.equal(snapshotField(snapshot, "entry_fee_tier"), "cheap");
     assert.equal(snapshotField(snapshot, "ticket_micro"), 100_000);
-    assert.equal(snapshotField(snapshot, "jackpot_balance_micro"), 20_000);
-    assert.equal(snapshotField(snapshot, "bank_reserve_micro"), 20_000);
+    assert.equal(snapshotField(snapshot, "admission_referral_micro_per_player"), 2_000);
+    assert.equal(snapshotField(snapshot, "game_pool_micro_per_player"), 98_000);
+    assert.equal(snapshotField(snapshot, "jackpot_balance_micro"), 19_600);
+    assert.equal(snapshotField(snapshot, "bank_reserve_micro"), 19_600);
     assert.equal(snapshotField(snapshot, "referral_balance_micro"), 0);
     assert.equal(snapshotField(snapshot, "burned_eva_micro"), 0);
-    assert.equal(snapshotPlayers(snapshot)[0]?.eva_balance, 0.08);
-    assert.equal(snapshotPlayers(snapshot)[0]?.eva_balance_micro, 80_000);
+    assert.equal(snapshotPlayers(snapshot)[0]?.eva_balance, 0.0784);
+    assert.equal(snapshotPlayers(snapshot)[0]?.eva_balance_micro, 78_400);
     assert.deepEqual(room_requests, ["/v0/rooms/paid-demo"]);
     assert.deepEqual(admission_requests, [
       "POST /payments/admission/check Bearer wallet-session-jwt"
@@ -1980,11 +1987,14 @@ test("paid-room join enters the match after admission succeeds", async () => {
       payment_tx_hash: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       payment_log_index: 0,
       payment_block_number: 100,
-      payment_amount_token_atomic: "100000000000000000"
+      payment_amount_token_atomic: "100000000000000000",
+      payment_net_amount_token_atomic: "98000000000000000",
+      payment_potential_referrer: "0x0000000000000000000000000000000000000009"
     });
 
     client.socket.close();
   } finally {
+    client?.socket.close();
     if (previous_rooms_api_url === undefined) {
       delete process.env.EVANOPOLIS_ROOMS_API_URL;
     } else {
@@ -2828,7 +2838,7 @@ function settlementApiMatch(
   phase: "active" | "finished"
 ): PersistedMatch<EvanopolisMatchState> {
   return {
-    format_version: 6,
+    format_version: 7,
     match_id,
     join_mode: "free_play",
     player_count: 2,
@@ -2892,7 +2902,7 @@ async function waitForMessage(
     }
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
-  assert.fail(`Timed out waiting for ${type}`);
+  assert.fail(`Timed out waiting for ${type}; received ${JSON.stringify(messages)}`);
 }
 
 function snapshotPhase(message: ReceivedMessage): string {
