@@ -61,7 +61,7 @@ The server now:
 - records one jackpot attempt when a player passes or lands exactly on Start;
 - resolves the attempt from a private, domain-separated deterministic stream;
 - transfers and resets the complete pool on a win;
-- settles any remaining pool to the winner when the match ends;
+- transfers any remaining pool to the final prize fund when the match ends;
 - emits authoritative draw and final-settlement events; and
 - keeps the private match seed hidden during play and reveals it after the match.
 
@@ -238,7 +238,7 @@ The minimum complete implementation is:
 3. Resolve one draw during Start-crossing movement when the pool is funded.
 4. Transfer the full pool on a win and reset it to zero.
 5. Reuse later contributions to reopen the pool.
-6. Settle a remaining pool to the winner at match end.
+6. Transfer a remaining pool to the final prize fund at match end.
 7. Publish snapshot fields and result events.
 8. Add the non-interactive six-segment Godot roulette presentation.
 9. Add server, persistence, timeout, reconnect, observer, and presentation
@@ -262,7 +262,7 @@ The V1 jackpot is complete when all of the following are demonstrated:
   drawing again;
 - spectators see the same result as players;
 - timeout behavior cannot skip, repeat, or alter a draw;
-- game end transfers any remaining pool to the winner exactly once;
+- game end transfers any remaining pool to the final prize fund exactly once;
 - the revealed seed reproduces every jackpot result after the match;
 - free play uses the same rules with ledger-only EVA;
 - paid play never creates value beyond the funded match ledger.
@@ -275,8 +275,8 @@ The implementation can be communicated as:
 > match-funded economy. Passing or landing on Start automatically spins a
 > six-segment roulette with a 1-in-6 chance to win the entire current jackpot.
 > Losing attempts preserve the pool, later contributions reopen it after a win,
-> and any balance still unclaimed when the match ends is awarded to the match
-> winner. The server determines every result from the committed private match
+> and any balance still unclaimed when the match ends joins the final prize
+> fund. The server determines every result from the committed private match
 > seed, and the revealed seed makes the sequence verifiable after the game.
 
 Any different odds, prize table, leftover treatment, or interactive spin model
