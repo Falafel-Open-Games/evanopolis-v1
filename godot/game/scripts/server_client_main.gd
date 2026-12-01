@@ -771,11 +771,10 @@ func _event_history_text(event_dictionary: Dictionary) -> String:
                 EvaMoney.format_micro(EvaMoney.required_micro(event_dictionary, "amount_micro")),
             ]
         return "%s did not win the jackpot. The jackpot carries over" % jackpot_player
-    if event_type == "jackpot_settled":
-        return "%s received the remaining %s EVA jackpot at match end" % [
-            _player_label(str(event_dictionary.get("winner_player_id", ""))).to_upper(),
-            EvaMoney.format_micro(EvaMoney.required_micro(event_dictionary, "amount_micro")),
-        ]
+    if event_type == "jackpot_transferred_to_final_prize_fund":
+        return "%s EVA unclaimed jackpot added to the final prize fund" % EvaMoney.format_micro(
+            EvaMoney.required_micro(event_dictionary, "amount_micro")
+        )
     if event_type == "card_resolved":
         var card_player: String = _player_label(str(event_dictionary.get("player_id", ""))).to_upper()
         var deck_label_text: String = _deck_label(str(event_dictionary.get("deck_id", "")))
@@ -941,7 +940,7 @@ func _is_replayable_toast_event(event_dictionary: Dictionary) -> bool:
     return event_type in [
         "start_bonus_collected",
         "jackpot_drawn",
-        "jackpot_settled",
+        "jackpot_transferred_to_final_prize_fund",
         "property_purchased",
         "special_property_purchased",
         "development_order_delivered",
@@ -1276,7 +1275,7 @@ func _show_toast_for_event(event_dictionary: Dictionary, replay: bool = false) -
         _show_start_bonus_toast(event_dictionary)
     elif event_type == "jackpot_drawn":
         _show_jackpot_drawn_toast(event_dictionary)
-    elif event_type == "jackpot_settled":
+    elif event_type == "jackpot_transferred_to_final_prize_fund":
         toast_presenter.call("show", _event_history_text(event_dictionary))
     elif event_type == "card_resolved":
         _show_card_resolved_toast(event_dictionary, replay)

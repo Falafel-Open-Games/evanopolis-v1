@@ -44,10 +44,14 @@ Sources:
 
 ### Implemented economy baseline
 
-The match already maintains a finite `bank_reserve_micro`. It receives the
-implemented bank share of bank-directed payments and funds positive cards and
-Start rewards during play. The existing scaling proposal defines the remaining
-reserve as the final prize fund when gameplay ends.
+The match maintains two separate server-authoritative ledgers:
+
+- `final_prize_fund_micro`, funded by 50% of purchases and locked during play;
+- `bank_reserve_micro`, finite operating liquidity funded initially by tickets
+  and replenished in full by negative-card charges.
+
+The operational reserve funds positive cards, Start rewards, and emergency
+asset buybacks. The remaining reserve joins the locked fund when gameplay ends.
 
 The current server declares the last active player as winner, but it does not
 persist complete standings or settle the reserve.
@@ -76,20 +80,22 @@ and follows the same turn-timeout and bankruptcy rules as a connected player.
 
 ## 3. Final Prize Fund
 
-The final prize fund is the complete authoritative bank reserve remaining after
-the action that ends the match has fully resolved:
+The final prize fund is the locked purchase-funded ledger plus the complete
+operational bank reserve remaining after the action that ends the match has
+fully resolved:
 
-`final prize fund = bank_reserve_micro at game end`
+`settlement fund = final_prize_fund_micro + bank_reserve_micro at game end`
 
-The final obligation, liquidation, bankruptcy transfer, and any resulting bank
-distribution are completed before this amount is captured. Once captured, the
-entire reserve is settled and `bank_reserve_micro` becomes zero. The bank keeps
-no remainder.
+The final obligation, liquidation, bankruptcy transfer, and any resulting
+operating-reserve movement are completed before this amount is captured. Once
+captured, both ledgers become zero and the complete combined amount is settled.
+The bank keeps no remainder.
 
-The jackpot remains a separate ledger. Under the V1 jackpot decision, any
-unawarded jackpot balance is settled to the winner independently and is not
-added to or divided as part of the final prize fund. Referral and burn ledgers
-are also excluded.
+The jackpot remains a separate ledger during play. Under the V1 jackpot
+decision, any unawarded balance is transferred into the locked final prize fund
+at match end and is therefore included in ranking awards. A jackpot already won
+during play is ordinary player balance. Referral and burn ledgers remain
+excluded.
 
 ## 4. Prize Percentages
 
@@ -150,10 +156,14 @@ The ranking depends only on survival and elimination order. Remaining EVA,
 property value, connection state, and jackpot results do not break ties or
 change positions.
 
-Free play records the same ledger-only awards. For paid play, the authoritative
-final settlement is the input to the external payout boundary. Executing a
-wallet transfer must be idempotent and must use the stored settlement; payout
-execution must never recompute rankings or percentages from transient events.
+Free play records the same ledger-only awards. For paid play, Evanopolis stores
+the authoritative final settlement and exposes it through an authenticated,
+read-only query API. The external payout system consumes that record and must
+never recompute rankings or percentages from transient events.
+
+Evanopolis does not sign, submit, retry, monitor, or confirm on-chain payout,
+referral, or burn transactions. Transaction execution state is owned entirely
+by the consuming system and is outside this project's delivery scope.
 
 ## 7. Authoritative State and Events
 
@@ -200,13 +210,13 @@ The minimum complete implementation is:
 
 1. Persist elimination order when bankruptcy eliminates a player.
 2. Derive complete standings when only one active player remains.
-3. Capture and zero the remaining bank reserve atomically.
+3. Combine and zero the locked final prize fund and remaining operational reserve atomically.
 4. Calculate exact `50 / 30 / 20` or `60 / 40` integer awards.
 5. Persist the final settlement and expose it in snapshots.
 6. Emit one semantic final-prize settlement event.
 7. Add the complete results presentation to Godot.
 8. Make reconnect and replay consume the final snapshot without settling again.
-9. Expose the stored paid-match settlement to the external payout boundary.
+9. Expose the stored paid-match settlement through an authenticated read-only API.
 10. Add focused server, protocol, client, reconnect, and idempotency tests.
 
 This slice does not change the bankruptcy, jackpot, referral, burn, admission,
@@ -238,7 +248,8 @@ The implementation can be communicated as:
 
 > Evanopolis V1 ranks players by survival: the last solvent player finishes
 > first and earlier positions follow the reverse order of elimination. At game
-> end, the complete remaining bank reserve becomes the final prize fund. In
+> end, the locked purchase-funded prize ledger combines with the complete
+> remaining operational reserve. In
 > matches with three or more players it is divided 50% / 30% / 20% among the
 > Top 3; in two-player matches it is divided 60% / 40%. Calculations use exact
 > micro-EVA, first place receives any indivisible remainder, and the final

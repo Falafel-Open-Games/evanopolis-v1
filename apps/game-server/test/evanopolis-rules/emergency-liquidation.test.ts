@@ -20,6 +20,7 @@ function baseState(overrides: Partial<EvanopolisMatchState> = {}): EvanopolisMat
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -86,6 +87,7 @@ test("affordable obligations do not liquidate assets", () => {
 test("liquidation cancels pending orders then removes delivered development only as needed", () => {
   const state = baseState({
     bank_reserve_micro: 1_600_000,
+    final_prize_fund_micro: 0,
     terrain_ownership: [{ space_id: "terrain_caracas_1", owner_player_id: "player_1" }],
     terrain_developments: [{
       space_id: "terrain_caracas_1",
@@ -135,6 +137,7 @@ test("liquidation cancels pending orders then removes delivered development only
 test("property liquidation uses price then board order and forfeits excess value", () => {
   const state = baseState({
     bank_reserve_micro: 1_250_000,
+    final_prize_fund_micro: 0,
     terrain_ownership: [
       { space_id: "terrain_caracas_2", owner_player_id: "player_1" },
       { space_id: "terrain_caracas_1", owner_player_id: "player_1" }
@@ -160,6 +163,7 @@ test("property liquidation uses price then board order and forfeits excess value
 test("bank liquidity caps buybacks and an insolvent preflight leaves assets untouched", () => {
   const state = baseState({
     bank_reserve_micro: 700_000,
+    final_prize_fund_micro: 0,
     terrain_ownership: [{ space_id: "terrain_caracas_1", owner_player_id: "player_1" }],
     terrain_developments: [{
       space_id: "terrain_caracas_1",
@@ -179,6 +183,7 @@ test("bank liquidity caps buybacks and an insolvent preflight leaves assets unto
 test("liquidation transfers EVA from the bank without changing the monetary total", () => {
   const state = baseState({
     bank_reserve_micro: 800_000,
+    final_prize_fund_micro: 0,
     players: [{
       player_id: "player_1",
       position: 0,

@@ -122,12 +122,13 @@ positive. There is no minimum balance beyond one micro-EVA.
 ### Match end
 
 If the match ends with a positive jackpot balance that was never awarded, the
-remaining jackpot is transferred to the match winner as part of game-end
-settlement.
+remaining jackpot is transferred into the locked final prize fund before
+ranking settlement.
 
 This is an approved V1 completion decision, not a rule supplied by the client.
-It avoids orphaning match-funded EVA and keeps jackpot settlement independent
-from the separate top-three final-prize distribution rule.
+It avoids orphaning match-funded EVA without granting the winner a second,
+unsorted windfall. A jackpot has an individual winner only when the roulette
+actually selects that player's segment.
 
 ### Elimination
 
@@ -140,11 +141,11 @@ same bankruptcy behavior as the rest of that player's balance.
 V1 retains the funding that is already implemented:
 
 1. Each paid seat contributes 10% of its ticket to the initial jackpot.
-2. Ten percent of each bank-directed gameplay payment is added to the jackpot.
+2. Ten percent of each terrain, special-property, or development purchase from
+   the bank is added to the jackpot.
 
-The second category includes property and development purchases and negative
-card charges handled by the existing bank-payment distribution. Rent paid
-directly to another player does not fund the jackpot.
+Negative-card charges replenish the operational reserve and do not fund the
+jackpot. Rent paid directly to another player also does not fund it.
 
 This combines the meeting decision that the jackpot comes from match buy-ins
 with the raw rule that bank purchases continually fund the progressive pool.
@@ -178,8 +179,9 @@ The authoritative result event should include at least:
 - `awarded_micro`;
 - `jackpot_balance_after_micro`.
 
-When a remaining balance is settled at game end, emit a separate
-`jackpot_settled` event with the winner, amount, and reason `match_ended`.
+When a remaining balance is moved at game end, emit a separate
+`jackpot_transferred_to_final_prize_fund` event with the amount, resulting final
+prize fund, and reason `match_ended`.
 
 The public snapshot should include `jackpot_draw_count` and the current
 `jackpot_balance_micro`. It must not expose the next result.

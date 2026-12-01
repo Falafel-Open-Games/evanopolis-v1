@@ -1,53 +1,53 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  distributeBankPayment,
+  distributePurchasePayment,
   payRewardFromBank
 } from "../../src/evanopolis-rules/bank-reserve.js";
 
-test("bank payments split exactly into referrals, burn, jackpot, and reserve", () => {
-  assert.deepEqual(distributeBankPayment(40_000), {
+test("purchases split exactly into referrals, burn, jackpot, and final prize fund", () => {
+  assert.deepEqual(distributePurchasePayment(40_000), {
     gross_amount_micro: 40_000,
     referral_amount_micro: 12_000,
     burn_amount_micro: 4_000,
     jackpot_amount_micro: 4_000,
-    bank_reserve_amount_micro: 20_000
+    final_prize_fund_amount_micro: 20_000
   });
 });
 
-test("bank payment distribution assigns indivisible remainders to the reserve", () => {
-  assert.deepEqual(distributeBankPayment(144), {
+test("purchase distribution assigns indivisible remainders to the final prize fund", () => {
+  assert.deepEqual(distributePurchasePayment(144), {
     gross_amount_micro: 144,
     referral_amount_micro: 43,
     burn_amount_micro: 14,
     jackpot_amount_micro: 14,
-    bank_reserve_amount_micro: 73
+    final_prize_fund_amount_micro: 73
   });
-  assert.deepEqual(distributeBankPayment(1), {
+  assert.deepEqual(distributePurchasePayment(1), {
     gross_amount_micro: 1,
     referral_amount_micro: 0,
     burn_amount_micro: 0,
     jackpot_amount_micro: 0,
-    bank_reserve_amount_micro: 1
+    final_prize_fund_amount_micro: 1
   });
 });
 
-test("bank payment distribution conserves every safe atomic amount", () => {
+test("purchase distribution conserves every safe atomic amount", () => {
   for (const gross_amount_micro of [0, 1, 9, 10, 144, Number.MAX_SAFE_INTEGER]) {
-    const distribution = distributeBankPayment(gross_amount_micro);
+    const distribution = distributePurchasePayment(gross_amount_micro);
     assert.equal(
       distribution.referral_amount_micro
         + distribution.burn_amount_micro
         + distribution.jackpot_amount_micro
-        + distribution.bank_reserve_amount_micro,
+        + distribution.final_prize_fund_amount_micro,
       gross_amount_micro
     );
   }
 });
 
-test("bank payment distribution rejects negative or unsafe amounts", () => {
-  assert.throws(() => distributeBankPayment(-1), /Invalid bank payment/);
-  assert.throws(() => distributeBankPayment(Number.MAX_SAFE_INTEGER + 1), /Invalid bank payment/);
+test("purchase distribution rejects negative or unsafe amounts", () => {
+  assert.throws(() => distributePurchasePayment(-1), /Invalid purchase payment/);
+  assert.throws(() => distributePurchasePayment(Number.MAX_SAFE_INTEGER + 1), /Invalid purchase payment/);
 });
 
 test("finite bank rewards pay fully, partially, or zero without overdrawing", () => {

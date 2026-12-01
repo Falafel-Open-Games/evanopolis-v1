@@ -74,6 +74,7 @@ export interface EvanopolisMatchState {
   readonly raw_eva_scale_micro: number;
   readonly jackpot_balance_micro: number;
   readonly bank_reserve_micro: number;
+  readonly final_prize_fund_micro: number;
   readonly referral_balance_micro: number;
   readonly burned_eva_micro: number;
   readonly active_player_index: number;
@@ -102,6 +103,7 @@ export interface EvanopolisDefinition {
   readonly raw_eva_scale_micro: number;
   readonly initial_jackpot_balance_micro: number;
   readonly initial_bank_reserve_micro: number;
+  readonly initial_final_prize_fund_micro: number;
   readonly spaces: readonly EvanopolisBoardSpace[];
   readonly card_decks: readonly EvanopolisCardDeckDefinition[];
 }
@@ -119,6 +121,7 @@ export interface EvanopolisSnapshot {
   readonly ticket_micro: number;
   readonly jackpot_balance_micro: number;
   readonly bank_reserve_micro: number;
+  readonly final_prize_fund_micro: number;
   readonly referral_balance_micro: number;
   readonly burned_eva_micro: number;
   readonly has_rolled_current_turn: boolean;

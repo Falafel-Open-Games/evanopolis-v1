@@ -62,32 +62,38 @@ Percentages, dice values, machine counts, board positions, jackpot odds, and
 other non-monetary quantities do not scale. All monetary state and calculation
 uses integer micro-EVA; displayed decimals never participate in a rule.
 
-## 3. Bank-Directed Payment Split
+## 3. Purchase Payment Split
 
-Every successful gameplay payment whose recipient is the bank is divided
-exactly once:
+Every successful terrain, special-property, or development purchase from the
+bank is divided exactly once:
 
 - `30%` to the referral-program ledger;
 - `10%` to the burn ledger;
 - `10%` to the progressive jackpot; and
-- `50%` to the finite bank reserve.
+- `50%` to the locked final prize fund.
 
-This applies to terrain and special-property purchases, the bank-directed
-portion of development orders, successful negative-card payments, and any V1
-rule that explicitly names the bank as recipient. Rent and bankruptcy transfers
-owed to another player are direct player-to-player transfers and are not split.
+This applies to terrain and special-property purchases and the bank-directed
+portion of development orders. It does not apply merely because the bank is a
+recipient. Rent and bankruptcy transfers owed to another player are direct
+player-to-player transfers and are not split.
 
 The split uses deterministic integer micro-EVA allocation:
 
 1. `referral = floor(gross × 30 / 100)`
 2. `burn = floor(gross × 10 / 100)`
 3. `jackpot = floor(gross × 10 / 100)`
-4. `bank reserve = gross - referral - burn - jackpot`
+4. `final prize fund = gross - referral - burn - jackpot`
 
-The bank reserve therefore receives any indivisible atomic remainder. The four
+The final prize fund therefore receives any indivisible atomic remainder. The four
 shares always sum to the exact gross payment, so V1 never creates or discards
 EVA. For example, a `144 micro-EVA` bank payment becomes `43` referral, `14`
-burn, `14` jackpot, and `73` bank reserve.
+burn, `14` jackpot, and `73` final prize fund.
+
+Negative cards are operating charges, not purchases. A successful negative-card
+payment transfers 100% of its amount to the operational bank reserve. Positive
+cards and Start rewards debit only that reserve and pay the lesser of their
+nominal value and its available balance. No card flow changes referral, burn,
+jackpot, or the locked final prize fund.
 
 ## 4. Importer Commission Ordering
 
@@ -107,40 +113,42 @@ the bank and is not recursively included in the bank split.
 
 V1 does not implement a player referral graph inside Evanopolis.
 
-The complete referral ledger for a paid match is assigned to one deployment
-configuration value: the client-controlled referral-program treasury wallet.
-The wallet may distribute those funds under the client's external referral
-program, but that later distribution is not gameplay state and cannot change a
-finished match.
-
-The complete burn ledger is assigned to one configured burn address on the
-required chain. The burn address must be different from every operational,
-referral, prize, and player wallet.
+The complete referral ledger for a paid match is recorded as the amount owed to
+the client's external referral program. The complete burn ledger is recorded as
+the amount to burn. Selecting treasury and burn addresses belongs to the
+external payout system; those destinations are not gameplay state and cannot
+change a finished match.
 
 Both ledgers:
 
 - remain outside playable balances throughout the match;
 - cannot fund cards, Start rewards, jackpot, liquidation, or final prizes;
-- settle only after the authoritative match settlement is final;
-- produce durable settlement instructions tied to the match id;
-- execute at most once, with retry-safe transaction tracking; and
+- become final only after the authoritative match settlement is final;
+- produce durable audit allocations tied to the match id; and
 - remain ledger-only in free play.
 
-A paid production deployment is not settlement-ready unless both destination
-addresses are configured and validated. The game server records authoritative
-amounts; the external settlement boundary performs blockchain transfers from
-those stored instructions and never recalculates gameplay.
+The game server records authoritative amounts and exposes them through an
+authenticated read-only API. The external consumer owns destination
+configuration and performs blockchain transfers from the stored evidence
+without recalculating gameplay. Evanopolis does not execute or track those
+transfers.
 
-## 6. Bank Reserve and Final Settlement
+## 6. Operational Reserve and Final Settlement
 
-The bank reserve is temporary match liquidity rather than bank revenue. During
-play it funds positive cards and Start rewards under the approved finite-bank
-rule. At game end its complete remainder becomes the final prize fund and is
-settled under the approved ranking and prize rule. The reserve then becomes
-zero.
+The operational bank reserve and final prize fund are separate authoritative
+ledgers. During play, the reserve funds positive cards, Start rewards, and
+emergency asset buybacks. Negative-card charges replenish it. The locked final
+prize fund receives the 50% purchase share and cannot be spent during gameplay.
+
+At game end, the complete operational-reserve remainder is transferred into the
+final prize fund. The combined fund is settled under the approved ranking and
+prize rule, and both gameplay ledgers become zero.
 
 Jackpot, referral, and burn balances are separate ledgers and never become part
 of the final prize fund.
+
+The complete ledger boundary and flow classification are normative in
+[V1 Operational Reserve and Final Prize Fund](v1-operational-reserve-and-final-prize-fund.md).
 
 ## 7. V1 Scope Boundary
 
@@ -166,10 +174,10 @@ Closing this signoff requires the implementation to:
    production room creation.
 2. Keep free play on the Average economy.
 3. Preserve the exact `80 / 10 / 10` ticket allocation.
-4. Apply deterministic floor-and-remainder allocation to every bank payment.
+4. Apply deterministic floor-and-remainder allocation to every bank purchase.
 5. Preserve Importer-first commission ordering.
-6. Add validated referral-treasury and burn-address configuration.
-7. Export both match ledgers as durable, idempotent settlement instructions.
+6. Persist referral and burn allocations in the authoritative settlement record.
+7. Export the complete match settlement through an authenticated read-only API.
 8. Remove prepaid-credit language from the V1 production contract and
    acceptance materials.
 
@@ -184,12 +192,12 @@ The decision is implemented when:
   and reconnects work in all three presets;
 - custom tickets at the minimum, maximum, and representative intermediate
   values support property, development, Importer commission, and bank split;
-- every bank payment conserves its gross amount across the four ledgers;
-- indivisible bank-split remainders go only to the bank reserve;
+- every bank purchase conserves its gross amount across the four destination ledgers;
+- indivisible purchase-split remainders go only to the final prize fund;
+- negative cards replenish only the operational reserve;
 - Importer commission is paid before and excluded from the bank split;
-- referral and burn instructions use the configured destinations and exact
-  stored match amounts;
-- retrying settlement cannot transfer either ledger twice;
+- referral and burn allocations expose the exact stored match amounts;
+- repeated API queries return the same immutable settlement evidence;
 - free play moves no external funds; and
 - the delivery scope contains no unresolved admission or economy decision.
 

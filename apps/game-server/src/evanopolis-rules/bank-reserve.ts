@@ -7,22 +7,22 @@ export interface BankRewardPayout {
   readonly bank_reserve_micro: number;
 }
 
-export interface BankPaymentDistribution {
+export interface PurchasePaymentDistribution {
   readonly gross_amount_micro: number;
   readonly referral_amount_micro: number;
   readonly burn_amount_micro: number;
   readonly jackpot_amount_micro: number;
-  readonly bank_reserve_amount_micro: number;
+  readonly final_prize_fund_amount_micro: number;
 }
 
-export function distributeBankPayment(gross_amount_micro: number): BankPaymentDistribution {
+export function distributePurchasePayment(gross_amount_micro: number): PurchasePaymentDistribution {
   if (!Number.isSafeInteger(gross_amount_micro) || gross_amount_micro < 0) {
-    throw new Error(`Invalid bank payment: ${gross_amount_micro}`);
+    throw new Error(`Invalid purchase payment: ${gross_amount_micro}`);
   }
   const referral_amount_micro = floorTenths(gross_amount_micro, 3);
   const burn_amount_micro = floorTenths(gross_amount_micro, 1);
   const jackpot_amount_micro = floorTenths(gross_amount_micro, 1);
-  const bank_reserve_amount_micro = gross_amount_micro
+  const final_prize_fund_amount_micro = gross_amount_micro
     - referral_amount_micro
     - burn_amount_micro
     - jackpot_amount_micro;
@@ -31,7 +31,7 @@ export function distributeBankPayment(gross_amount_micro: number): BankPaymentDi
     referral_amount_micro,
     burn_amount_micro,
     jackpot_amount_micro,
-    bank_reserve_amount_micro
+    final_prize_fund_amount_micro
   };
 }
 

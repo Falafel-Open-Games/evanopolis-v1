@@ -280,7 +280,7 @@ export class MatchSession<State, Snapshot, Definition> {
 
   persistedState(): PersistedMatch<State> {
     return structuredClone({
-      format_version: 3 as const,
+      format_version: 4 as const,
       match_id: this.match_id,
       join_mode: this.join_mode,
       player_count: this.player_count,
@@ -297,7 +297,7 @@ export class MatchSession<State, Snapshot, Definition> {
 
   restoreFrom(persisted: PersistedMatch<State>, disconnect_all = false): void {
     if (
-      persisted.format_version !== 3
+      persisted.format_version !== 4
       || persisted.match_id !== this.match_id
       || persisted.join_mode !== this.join_mode
       || persisted.player_count !== this.player_count

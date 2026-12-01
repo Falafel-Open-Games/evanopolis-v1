@@ -458,7 +458,8 @@ At that point the match phase is `finished` and no player receives gameplay
 actions.
 
 Free-play matches always use the finite Average profile: a `0.5 EVA` ticket
-scale, `0.4 EVA` starting player balance, and funded jackpot and bank reserves.
+scale, `0.4 EVA` starting player balance, and funded jackpot and operational
+bank reserve.
 The client cannot override the economy. Development servers with client seed
 overrides enabled may accept `random_seed` on the first `join_match`.
 
@@ -673,9 +674,9 @@ The server accepts the command only when:
 - the current space is an unowned terrain
 - the active player has enough EVA to pay the purchase price
 
-The current slice debits the buyer's EVA balance and records ownership. Bank
-distribution into jackpot, referrals, burn, and final prize pool is still
-deferred.
+The server debits the buyer's EVA balance, records ownership, and distributes
+the purchase into jackpot, referrals, burn, and the locked final prize fund.
+The operational bank reserve is not changed by a purchase.
 
 Accepted purchase event:
 
