@@ -152,8 +152,9 @@ At game end, the complete operational-reserve remainder is transferred into the
 final prize fund. The combined fund is settled under the approved ranking and
 prize rule, and both gameplay ledgers become zero.
 
-Jackpot, referral, and burn balances are separate ledgers and never become part
-of the final prize fund.
+The jackpot, referral, and burn balances are separate ledgers during play. At
+game end, any unawarded jackpot joins the final prize fund; referral and burn
+remain separate.
 
 The complete ledger boundary and flow classification are normative in
 [V1 Operational Reserve and Final Prize Fund](v1-operational-reserve-and-final-prize-fund.md).
