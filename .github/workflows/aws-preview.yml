@@ -183,6 +183,8 @@ jobs:
             "${target}:${AWS_PREVIEW_DEPLOY_PATH}/"
           scp -i "${HOME}/.ssh/aws-preview" \
             dist/evanopolis-v1-web-preview-*.tar.gz \
+            dist/evanopolis-v1-deployment-verifier-preview-*.mjs \
+            dist/evanopolis-v1-settlement-consumer-preview-*.tar.gz \
             dist/web-release-manifest.json \
             dist/SHA256SUMS \
             "${target}:${incoming}/"
