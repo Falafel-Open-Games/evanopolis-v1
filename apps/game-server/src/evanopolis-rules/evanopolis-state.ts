@@ -62,6 +62,31 @@ export interface EvanopolisImporterCommission {
   readonly rate: number;
 }
 
+export interface EvanopolisFinalStanding {
+  readonly rank: number;
+  readonly player_id: string;
+  readonly gameplay_balance_micro: number;
+  readonly gameplay_balance_eva: number;
+  readonly prize_award_micro: number;
+  readonly prize_award_eva: number;
+  readonly total_due_micro: number;
+  readonly total_due_eva: number;
+}
+
+export interface EvanopolisFinalSettlement {
+  readonly match_id: string;
+  readonly reason: "last_player_standing";
+  readonly player_count: number;
+  readonly locked_final_prize_fund_micro: number;
+  readonly remaining_bank_reserve_micro: number;
+  readonly unawarded_jackpot_micro: number;
+  readonly total_final_prize_fund_micro: number;
+  readonly total_final_prize_fund_eva: number;
+  readonly referral_balance_micro: number;
+  readonly burned_eva_micro: number;
+  readonly standings: EvanopolisFinalStanding[];
+}
+
 export interface EvanopolisMatchState {
   readonly match_id: string;
   readonly random_seed: string;
@@ -77,6 +102,8 @@ export interface EvanopolisMatchState {
   readonly final_prize_fund_micro: number;
   readonly referral_balance_micro: number;
   readonly burned_eva_micro: number;
+  readonly elimination_order: readonly string[];
+  readonly final_settlement: EvanopolisFinalSettlement | null;
   readonly active_player_index: number;
   readonly has_rolled_current_turn: boolean;
   readonly players: readonly EvanopolisPlayerState[];
@@ -124,6 +151,8 @@ export interface EvanopolisSnapshot {
   readonly final_prize_fund_micro: number;
   readonly referral_balance_micro: number;
   readonly burned_eva_micro: number;
+  readonly elimination_order: readonly string[];
+  readonly final_settlement: EvanopolisFinalSettlement | null;
   readonly has_rolled_current_turn: boolean;
   readonly local_player_id?: string;
   readonly active_player_id: string;
