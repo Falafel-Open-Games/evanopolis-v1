@@ -122,6 +122,12 @@ func set_turn_timer(seconds_remaining: int) -> void:
     _refresh_balance_and_timer()
 
 
+func hide_turn_timer() -> void:
+    turn_timer_text = ""
+    balance_label.remove_theme_color_override("font_color")
+    _refresh_balance_and_timer()
+
+
 func _refresh_balance_and_timer() -> void:
     var parts: Array[String] = []
     if balance_text != "":

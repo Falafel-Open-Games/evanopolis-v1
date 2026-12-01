@@ -2,7 +2,7 @@
 
 Status: **canonical execution dashboard**  
 Baseline frozen: 2026-11-30  
-Progress: **7 of 13 milestones complete; 6 remaining**
+Progress: **9 of 13 milestones complete; 4 remaining**
 
 This is the single operational source for answering “what remains for V1?”.
 The rulebook remains authoritative for game rules and the completion checklist
@@ -34,20 +34,19 @@ progress counting happen here.
 | V1-07 | Development pacing and portfolio UX | ✅ Complete | Two pending orders, opponent-turn ordering, next-turn delivery, sole-developable-terrain exception, portfolio layering/copy, and full-match playability were merged in PR #36. |
 | V1-08 | Final ranking and prize settlement | ✅ Complete | The server persists elimination order and one immutable final settlement, combines and zeros the locked fund, remaining reserve, and unawarded jackpot, and allocates exact `60/40` or `50/30/20` awards with first-place remainder. The approved shared results screen renders the authoritative standings for two through six players in English, Spanish, and Portuguese. A completed local two-player match verified identical results for both clients, exact game-balance/prize totals, browser refresh, and reopening from the same link. |
 | V1-09 | Settlement evidence and query API | ⬜ Pending | Bind ranked awards to admitted wallets; persist the exact player, referral, and burn allocations with match audit evidence; expose authenticated read-only lookup by match id. Evanopolis does not sign, submit, retry, or confirm on-chain transfers. |
-| V1-10 | Active-match persistence and recovery | ⬜ Pending | Persist enough authoritative match state to recover paid matches after a game-server restart without duplicating deadlines, turns, cards, jackpot draws, liquidation, ranking, or settlement. Validate restart recovery during a live match. |
+| V1-10 | Active-match persistence and recovery | ✅ Complete | PostgreSQL persists every accepted authoritative transition before broadcast and rejects stale stored revisions. Automated restart coverage proves that state and an in-progress turn survive without replay. A live two-player match with properties, delivered and pending developments, cards, Jail, balances, and 85 revisions was restarted against the same PostgreSQL database: both clients recovered their seats and exact state, no transition was duplicated, and the active player received a fresh 90-second deadline because nobody could act during the outage. Ordinary player reconnects continue using the original deadline. |
 | V1-11 | Final production acceptance | ⬜ Pending | Run one paid match on the final AWS build from room creation through settlement. Cover reconnect, timeout, cards, Jail, jackpot, liquidation, development, ranking, event history, sound, three languages, supported desktop browsers, smartphone width, and one mobile-wallet path. Record accepted cosmetic limitations. |
 | V1-12 | Frozen release package | ⬜ Pending | Produce a single pinned RC with matching game-server and Rooms API images, immutable `tabletop-auth`, web bundle, source revision, digests, checksums, environment contract, automated coverage, health checks, backup, upgrade, and rollback instructions. |
 | V1-13 | Client deployment and final handoff | ⬜ Pending | Deploy the pinned package entirely on client-controlled infrastructure, run end-to-end smoke checks, confirm operator access to logs/diagnostics, deliver source/artifacts/licenses/known limitations, and obtain final acceptance. |
 
 ## Remaining Execution Order
 
-The remaining count is fixed at five milestones:
+The remaining count is fixed at four milestones:
 
 1. `V1-09` — settlement evidence and query API;
-2. `V1-10` — active-match persistence and recovery;
-3. `V1-11` — final production acceptance;
-4. `V1-12` — frozen release package;
-5. `V1-13` — client deployment and final handoff.
+2. `V1-11` — final production acceptance;
+3. `V1-12` — frozen release package;
+4. `V1-13` — client deployment and final handoff.
 
 Work may overlap when safe, but completing a subtask does not renumber the
 queue. When a milestone closes, its status changes in place and the remaining
@@ -71,8 +70,7 @@ automation belong to `V1-12`. They are not additional milestones.
 
 ## Next Action
 
-Implement `V1-09`: bind the completed authoritative settlement to paid-room
-wallet identities and expose its immutable audit evidence through an
-authenticated read-only lookup by match id. The consuming system, not
-Evanopolis, executes external transfers.
+Implement `V1-09`: freeze the settlement evidence contract, bind ranked awards
+to paid-room wallet identities, and expose an authenticated read-only lookup by
+match id. The consuming system, not Evanopolis, executes external transfers.
 
