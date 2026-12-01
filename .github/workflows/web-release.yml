@@ -13,6 +13,8 @@ on:
       - scripts/generate-release-manifest.sh
       - scripts/package-web-release.sh
       - scripts/verify-release-pins.sh
+      - scripts/verify-release-deployment.mjs
+      - scripts/test/verify-release-deployment.test.mjs
       - deploy/aws/quickstart/compose.yaml
       - deploy/aws/quickstart/start.sh
   push:
@@ -60,6 +62,9 @@ jobs:
 
       - name: Run settlement consumer reference tests
         run: npm test --prefix examples/settlement-consumer
+
+      - name: Run release deployment verifier tests
+        run: node --test scripts/test/verify-release-deployment.test.mjs
 
       - name: Install Godot
         shell: bash

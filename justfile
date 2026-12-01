@@ -148,6 +148,14 @@ verify-release-pins:
 settlement-consumer-test:
     npm test --prefix examples/settlement-consumer
 
+# Validate the executable deployment evidence checker.
+release-deployment-verifier-test:
+    node --test scripts/test/verify-release-deployment.test.mjs
+
+# Verify one deployed release and write machine-readable evidence.
+verify-release-deployment web_url auth_url rooms_url game_url build_version output="release-deployment-evidence.json":
+    node scripts/verify-release-deployment.mjs "{{web_url}}" "{{auth_url}}" "{{rooms_url}}" "{{game_url}}" "{{build_version}}" "{{output}}"
+
 # Serve the static web wrapper review page.
 serve-web-wrapper:
     python3 -m http.server 4173

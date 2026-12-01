@@ -162,6 +162,25 @@ export GAME_IMAGE="${game_image}"
 export EVANOPOLIS_BUILD_VERSION="${build_version}"
 docker compose pull auth rooms game
 
+resolve_pinned_image() {
+    local tagged_image="$1"
+    local repository="${tagged_image%%:sha-*}"
+    local repository_digest
+    repository_digest="$(
+        docker image inspect "${tagged_image}" --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+            | awk -v prefix="${repository}@sha256:" 'index($0, prefix) == 1 { print; exit }'
+    )"
+    if [[ -z "${repository_digest}" ]]; then
+        echo "Could not resolve an immutable digest for ${tagged_image}." >&2
+        return 1
+    fi
+    printf '%s@%s\n' "${tagged_image}" "${repository_digest##*@}"
+}
+
+ROOMS_IMAGE="$(resolve_pinned_image "${rooms_image}")"
+GAME_IMAGE="$(resolve_pinned_image "${game_image}")"
+export ROOMS_IMAGE GAME_IMAGE
+
 cp .env "${env_backup}"
 if ! grep -q '^EVANOPOLIS_SETTLEMENT_API_TOKEN=' .env; then
     printf '\nEVANOPOLIS_SETTLEMENT_API_TOKEN=%s\n' "$(openssl rand -hex 32)" >> .env

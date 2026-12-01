@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 
-# Evanopolis RC.2 AWS quick-start.
+# Evanopolis V1 AWS quick-start.
 #
-# Run this script from the cloned repository after copying .env.example to .env
-# and replacing every CHANGE_ME value. It prepares the web client and starts the
-# complete stack defined in compose.yaml.
+# Usage: ./start.sh <release-web-archive.tar.gz>
 
 # Exit on the first failed command, reject unset variables, and make pipeline
 # failures visible instead of continuing with a partial deployment.
 set -euo pipefail
+
+if [[ $# -ne 1 ]]; then
+    echo "usage: $0 <release-web-archive.tar.gz>" >&2
+    exit 2
+fi
+archive="$(realpath "$1")"
 
 # Always resolve relative paths from this script's directory. This makes the
 # script behave the same whether it is invoked here or from another directory.
@@ -31,6 +35,19 @@ set -a
 source .env
 set +a
 
+for required_variable in ROOMS_IMAGE GAME_IMAGE EVANOPOLIS_BUILD_VERSION; do
+    if [[ -z "${!required_variable:-}" ]]; then
+        echo "${required_variable} must be set from the frozen release manifest." >&2
+        exit 1
+    fi
+done
+for image_variable in ROOMS_IMAGE GAME_IMAGE; do
+    if [[ ! "${!image_variable}" =~ ^ghcr\.io/[a-z0-9._/-]+:sha-[0-9a-f]{40}@sha256:[0-9a-f]{64}$ ]]; then
+        echo "${image_variable} must contain an immutable source tag and digest." >&2
+        exit 1
+    fi
+done
+
 # Create the Ed25519 key pair used by tabletop-auth to sign and verify JWTs.
 # Existing keys are deliberately kept on later runs so active sessions do not
 # become invalid just because the containers were restarted.
@@ -49,22 +66,20 @@ export JWT_PRIVATE_KEY_PEM JWT_PUBLIC_KEY_PEM
 
 # The operator downloads this archive locally and copies it to the server with
 # SCP. The server never needs GitHub credentials.
-archive="evanopolis-v1-web-v1.0.0-rc.2.tar.gz"
+if [[ ! -f "${archive}" ]]; then
+    echo "Missing release web archive: ${archive}" >&2
+    exit 1
+fi
 
 # Prepare the browser client only on the first run. To rebuild it after changing
 # domains, remove ./web and rerun this script.
 if [[ ! -f web/room-entry.html ]]; then
-    if [[ ! -f "${archive}" ]]; then
-        echo "Missing ${archive}. Download it locally and copy it here with SCP." >&2
-        exit 1
-    fi
-
     # Remove the archive's versioned top-level directory while extracting into
     # the folder mounted by Caddy.
     mkdir -p web
     tar -xzf "${archive}" -C web --strip-components=1
 
-    # RC.2 contains the staging service URLs. Replace them with this deployment's
+    # Replace packaged reference service URLs with this deployment's
     # public HTTPS/WSS domains before Caddy serves the files. -print0/xargs -0
     # keeps this safe if a future release contains filenames with spaces.
     find web -type f \( -name '*.js' -o -name '*.html' \) -print0 | xargs -0 sed -i \
@@ -78,7 +93,7 @@ fi
 auth_image="ghcr.io/falafel-open-games/tabletop-auth:sha-74bd7a81d2602c15d691c7c28820d9ad87692484"
 if ! docker image inspect "${auth_image}" >/dev/null 2>&1; then
     echo "Missing private tabletop-auth image. Copy its archive here and run:" >&2
-    echo "  gzip -dc tabletop-auth-rc2.tar.gz | docker load" >&2
+    echo "  gzip -dc <tabletop-auth-release-archive.tar.gz> | docker load" >&2
     exit 1
 fi
 

@@ -60,6 +60,10 @@ archive_name="${bundle_root}.tar.gz"
 archive_path="${output_dir}/${archive_name}"
 manifest_path="${output_dir}/web-release-manifest.json"
 checksums_path="${output_dir}/SHA256SUMS"
+verifier_name="evanopolis-v1-deployment-verifier-${safe_version}.mjs"
+verifier_path="${output_dir}/${verifier_name}"
+consumer_archive_name="evanopolis-v1-settlement-consumer-${safe_version}.tar.gz"
+consumer_archive_path="${output_dir}/${consumer_archive_name}"
 
 tar \
     --sort=name \
@@ -75,6 +79,19 @@ tar \
     -czf "${archive_path}" \
     -C "${wrapper_dir}" \
     .
+
+cp scripts/verify-release-deployment.mjs "${verifier_path}"
+chmod 755 "${verifier_path}"
+tar \
+    --sort=name \
+    --mtime='UTC 1970-01-01' \
+    --owner=0 \
+    --group=0 \
+    --numeric-owner \
+    --transform="s#^settlement-consumer#evanopolis-v1-settlement-consumer-${safe_version}#" \
+    -czf "${consumer_archive_path}" \
+    -C examples \
+    settlement-consumer
 
 archive_sha256="$(sha256sum "${archive_path}" | cut -d ' ' -f 1)"
 build_version="$(tr -d '\r\n' < BUILD_VERSION)"
@@ -93,15 +110,26 @@ const manifest = {
   entrypoint: "index.html",
   godot_pack: process.argv[7],
   required_server: "static HTTPS host",
+  companion_artifacts: {
+    deployment_verifier: process.argv[8],
+    settlement_consumer: process.argv[9],
+  },
 };
 fs.writeFileSync(output, `${JSON.stringify(manifest, null, 2)}\n`);
-' "${manifest_path}" "${release_version}" "${source_revision}" "${build_version}" "${archive_name}" "${archive_sha256}" "${versioned_pack}"
+' "${manifest_path}" "${release_version}" "${source_revision}" "${build_version}" "${archive_name}" "${archive_sha256}" "${versioned_pack}" "${verifier_name}" "${consumer_archive_name}"
 
 (
     cd "${output_dir}"
-    sha256sum "${archive_name}" "$(basename "${manifest_path}")" > "$(basename "${checksums_path}")"
+    sha256sum \
+        "${archive_name}" \
+        "$(basename "${manifest_path}")" \
+        "${verifier_name}" \
+        "${consumer_archive_name}" \
+        > "$(basename "${checksums_path}")"
 )
 
 echo "Packaged ${archive_path}"
 echo "Wrote ${manifest_path}"
 echo "Wrote ${checksums_path}"
+echo "Wrote ${verifier_path}"
+echo "Wrote ${consumer_archive_path}"
