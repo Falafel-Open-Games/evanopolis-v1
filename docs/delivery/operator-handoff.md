@@ -158,6 +158,9 @@ URLs, or RPC URLs containing credentials into the handoff record.
   journal queries use `GET /v1/matches/:match_id/journal` over HTTPS. External
   payout services poll `GET /v1/settlements?after=<cursor>&limit=<1..100>` and
   persist the returned cursor only after durably enqueuing every item.
+  The versioned [reference consumer](../../examples/settlement-consumer/README.md)
+  demonstrates this flow, validates the immutable evidence and admission
+  funding, and emits idempotent instructions for the client's custody executor.
 - Rooms metadata is a JSON file written atomically by one Rooms API process.
   Mount durable storage at the configured file location, run one writer, and
   snapshot the volume before upgrades. There is no built-in retention or
@@ -252,6 +255,28 @@ migration, affiliate withdrawal UX, and custody of affiliate wallets are
 outside this repository's delivery scope. This observation does not change
 the Evanopolis settlement totals: the game consumes only the verified 98%
 net pool and records the 2% admission allocation separately as evidence.
+
+### Gameplay referral allocation ownership
+
+The raw game specification reserves `30%` of each bank-directed gameplay
+purchase for “Referidos”, but it does not identify the recipients, define a
+per-player or multilevel allocation, or state that they must be the same
+affiliates credited by the admission-time 2% contract flow. Evanopolis therefore
+does not infer that relationship.
+
+The authoritative settlement proves the exact aggregate
+`referral_program_micro` amount was removed from playable circulation, reserved,
+and conserved. Selecting its treasury, beneficiaries, allocation policy, and
+transfer mechanism belongs to the client's external referral and custody
+systems. The reference consumer accepts a client-configured destination only
+to demonstrate integration mechanics; that setting is not a gameplay rule or
+an Evanopolis recommendation. The admission-time 2% remains a distinct,
+already-funded allocation and must never be paid again from this 30% ledger.
+
+If the client later chooses per-affiliate distribution instead of a treasury,
+its payout system must define and retain the necessary attribution records.
+The aggregate V1 settlement amount alone intentionally does not prescribe how
+to divide it.
 
 The current project-hosted Fly and GitHub Pages services are staging evidence,
 not proof of deployment in the client's environment. See
