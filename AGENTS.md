@@ -12,6 +12,12 @@ constraints in this repo.
 - Commit messages must use a one-line Conventional Commit summary, then a blank line, then a fuller descriptive summary.
 - Use `jj describe` to finalize PR changes instead of `jj commit` to avoid creating a new empty revision.
 - When writing multi-line messages with `jj describe -m`, use a literal blank line inside the quoted string. Do not type `\n` or `\\n`.
+- Never pass Markdown backticks (or shell substitutions such as `$()`) inside a
+  double-quoted shell argument for `gh pr create`, `gh pr edit`, or similar
+  commands: the shell will execute them. Use plain text without backticks, or
+  prepare a body file safely and pass it with `--body-file`. After creating or
+  editing a PR, read the rendered body back with `gh pr view` and correct it
+  before continuing if any content was lost or interpreted.
 - If a repo or app has a build-id sync step equivalent to `just sync-build-id`, run it before opening a PR.
 - Before "commit and main" or any review publish flow, run `just sync-review-version` so the web wrapper version label matches the current `jj` change id.
 
