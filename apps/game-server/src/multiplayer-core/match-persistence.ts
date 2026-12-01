@@ -1,4 +1,12 @@
-import type { MatchPhase, PlayerSeat, RevisionedMatchEvent, RulesInitialStateOptions, SpectatorSeat } from "./types.js";
+import type {
+  JsonValue,
+  MatchEvent,
+  MatchPhase,
+  PlayerSeat,
+  RevisionedMatchEvent,
+  RulesInitialStateOptions,
+  SpectatorSeat
+} from "./types.js";
 
 export interface PersistedMatch<State> {
   readonly format_version: 6;
@@ -17,5 +25,21 @@ export interface PersistedMatch<State> {
 
 export interface MatchPersistence<State> {
   load(match_id: string): Promise<PersistedMatch<State> | undefined>;
-  save(match: PersistedMatch<State>): Promise<void>;
+  loadJournal(match_id: string): Promise<readonly MatchJournalEntry[]>;
+  save(match: PersistedMatch<State>, journal_entry?: MatchJournalEntry): Promise<void>;
+}
+
+export type MatchJournalSource = "seat_joined" | "player_command" | "turn_timeout";
+
+export interface MatchJournalEntry {
+  readonly schema_version: 1;
+  readonly match_id: string;
+  readonly revision: number;
+  readonly occurred_at: string;
+  readonly server_build_version: string;
+  readonly source: MatchJournalSource;
+  readonly actor_player_id: string | null;
+  readonly action: Readonly<Record<string, JsonValue>>;
+  readonly events: readonly MatchEvent[];
+  readonly state_sha256: string;
 }

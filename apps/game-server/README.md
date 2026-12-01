@@ -140,6 +140,12 @@ final authoritative settlement. See
 [`docs/architecture/v1-settlement-evidence-api.md`](../../docs/architecture/v1-settlement-evidence-api.md)
 for the complete contract.
 
+The same bearer token authorizes the compact authoritative match journal at
+`GET /v1/matches/:match_id/journal`. It is available during and after a match
+and records accepted transitions without snapshots, rejected commands, or
+browser identifiers. See
+[`docs/architecture/v1-match-journal-api.md`](../../docs/architecture/v1-match-journal-api.md).
+
 ## Contribution Notes
 
 Keep new behavior covered at the core/rules boundary before adding transport.

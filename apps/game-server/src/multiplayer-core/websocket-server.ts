@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import { MatchRegistry } from "./match-registry.js";
 import type {
@@ -11,7 +11,7 @@ import type {
   RulesInitialStateOptions
 } from "./types.js";
 import type { MatchSession } from "./match-session.js";
-import type { MatchPersistence, PersistedMatch } from "./match-persistence.js";
+import type { MatchJournalEntry, MatchPersistence, PersistedMatch } from "./match-persistence.js";
 
 interface ClientSession {
   readonly socket: WebSocket;
@@ -149,6 +149,51 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
       return;
     }
 
+    const journal_match_id = journalMatchId(request.method, request.url);
+    if (journal_match_id !== undefined) {
+      if (
+        options.persistence === undefined
+        || options.settlement_api_token === undefined
+        || options.settlement_api_token === ""
+      ) {
+        sendHttpJson(response, 503, { ok: false, reason: "journal_api_unconfigured" });
+        return;
+      }
+      if (!hasBearerToken(request.headers.authorization, options.settlement_api_token)) {
+        response.setHeader("www-authenticate", "Bearer");
+        sendHttpJson(response, 401, { ok: false, reason: "unauthorized" });
+        return;
+      }
+      try {
+        const persisted = registry.get(journal_match_id)?.persistedState()
+          ?? await options.persistence.load(journal_match_id);
+        if (persisted === undefined) {
+          sendHttpJson(response, 404, { ok: false, reason: "match_not_found" });
+          return;
+        }
+        const entries = await options.persistence.loadJournal(journal_match_id);
+        const journal_is_complete = entries.length === persisted.revision
+          && entries.every((entry, index) => entry.revision === index + 1);
+        if (!journal_is_complete) {
+          sendHttpJson(response, 409, { ok: false, reason: "journal_incomplete" });
+          return;
+        }
+        response.setHeader("cache-control", "no-store");
+        sendHttpJson(response, 200, {
+          schema_version: 1,
+          match_id: journal_match_id,
+          mode: persisted.join_mode,
+          player_count: persisted.player_count,
+          phase: persisted.phase,
+          current_revision: persisted.revision,
+          entries
+        });
+      } catch {
+        sendHttpJson(response, 503, { ok: false, reason: "persistence_unavailable" });
+      }
+      return;
+    }
+
     response.writeHead(404, { "content-type": "application/json" });
     response.end(
       JSON.stringify({
@@ -203,12 +248,20 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
           return;
         }
         const previous_state = current_match.persistedState();
+        const actor_player_id = current_match.activePlayerId();
         const result = current_match.applyTurnTimeout(Date.now(), turn_timeout_ms);
         if (result === null || !result.accepted) {
           scheduleTurnTimeout(match_id);
           return;
         }
-        await saveMatchOrRestore(options.persistence, current_match, previous_state);
+        await saveMatchOrRestore(
+          options.persistence,
+          current_match,
+          previous_state,
+          buildJournalEntry(current_match, options.build_version, "turn_timeout", actor_player_id, {
+            type: "turn_timeout"
+          }, result.events)
+        );
         logServerEvent("turn timed out", {
           match_id,
           revision: current_match.getRevision(),
@@ -337,6 +390,23 @@ function settlementMatchId(method: string | undefined, request_url: string | und
   }
 }
 
+function journalMatchId(method: string | undefined, request_url: string | undefined): string | undefined {
+  if (method !== "GET" || request_url === undefined) {
+    return undefined;
+  }
+  const pathname = new URL(request_url, "http://evanopolis.local").pathname;
+  const match = pathname.match(/^\/v1\/matches\/([^/]+)\/journal$/);
+  if (match === null) {
+    return undefined;
+  }
+  try {
+    const match_id = decodeURIComponent(match[1]!);
+    return match_id === "" ? undefined : match_id;
+  } catch {
+    return undefined;
+  }
+}
+
 function hasBearerToken(authorization: string | undefined, expected_token: string): boolean {
   if (authorization === undefined || !authorization.startsWith("Bearer ")) {
     return false;
@@ -425,7 +495,22 @@ async function handleSocketMessage<State, Snapshot, Definition>(
       join_configuration.admission_evidence
     );
     match.refreshTurnDeadline(Date.now(), turn_timeout_ms);
-    if (!await persistMatch(options.persistence, match, state_before_join, session.socket)) {
+    const join_journal = match.getRevision() === state_before_join.revision
+      ? undefined
+      : buildJournalEntry(
+        match,
+        options.build_version,
+        "seat_joined",
+        accepted_join.player_id ?? null,
+        {
+          type: "seat_joined",
+          role: accepted_join.role,
+          ...(accepted_join.player_id === undefined ? {} : { player_id: accepted_join.player_id }),
+          ...(accepted_join.spectator_id === undefined ? {} : { spectator_id: accepted_join.spectator_id })
+        },
+        []
+      );
+    if (!await persistMatch(options.persistence, match, state_before_join, session.socket, join_journal)) {
       return;
     }
     closeReplacedClientSessions(sessions, session, match_id, seat_client_id);
@@ -608,7 +693,16 @@ async function handleSocketMessage<State, Snapshot, Definition>(
 
   match.refreshTurnDeadline(Date.now(), turn_timeout_ms);
 
-  if (!await persistMatch(options.persistence, match, state_before_command, session.socket)) {
+  if (!await persistMatch(
+    options.persistence,
+    match,
+    state_before_command,
+    session.socket,
+    buildJournalEntry(match, options.build_version, "player_command", command.player_id ?? null, {
+      type: command.type,
+      payload: command.payload
+    }, result.events)
+  )) {
     return;
   }
 
@@ -750,13 +844,14 @@ async function persistMatch<State, Snapshot, Definition>(
   persistence: MatchPersistence<State> | undefined,
   match: MatchSession<State, Snapshot, Definition>,
   previous_state: PersistedMatch<State>,
-  socket: WebSocket
+  socket: WebSocket,
+  journal_entry?: MatchJournalEntry
 ): Promise<boolean> {
   if (persistence === undefined) {
     return true;
   }
   try {
-    await persistence.save(match.persistedState());
+    await persistence.save(match.persistedState(), journal_entry);
     return true;
   } catch (error: unknown) {
     match.restoreFrom(previous_state);
@@ -772,17 +867,46 @@ async function persistMatch<State, Snapshot, Definition>(
 async function saveMatchOrRestore<State, Snapshot, Definition>(
   persistence: MatchPersistence<State> | undefined,
   match: MatchSession<State, Snapshot, Definition>,
-  previous_state: PersistedMatch<State>
+  previous_state: PersistedMatch<State>,
+  journal_entry?: MatchJournalEntry
 ): Promise<void> {
   if (persistence === undefined) {
     return;
   }
   try {
-    await persistence.save(match.persistedState());
+    await persistence.save(match.persistedState(), journal_entry);
   } catch (error: unknown) {
     match.restoreFrom(previous_state);
     throw new MatchPersistenceUnavailableError(error);
   }
+}
+
+function buildJournalEntry<State, Snapshot, Definition>(
+  match: MatchSession<State, Snapshot, Definition>,
+  server_build_version: string,
+  source: MatchJournalEntry["source"],
+  actor_player_id: string | null,
+  action: Readonly<Record<string, JsonValue>>,
+  events: readonly RevisionedMatchEvent[]
+): MatchJournalEntry {
+  const persisted = match.persistedState();
+  const state_sha256 = createHash("sha256").update(JSON.stringify({
+    revision: persisted.revision,
+    phase: persisted.phase,
+    state: persisted.state
+  }), "utf8").digest("hex");
+  return {
+    schema_version: 1,
+    match_id: persisted.match_id,
+    revision: persisted.revision,
+    occurred_at: new Date().toISOString(),
+    server_build_version,
+    source,
+    actor_player_id,
+    action,
+    events: events.map((event) => event.event),
+    state_sha256
+  };
 }
 
 function parseIncomingMessage(data: RawData): IncomingMessage | null {

@@ -293,6 +293,10 @@ export class MatchSession<State, Snapshot, Definition> {
     return this.revision;
   }
 
+  activePlayerId(): string | null {
+    return this.rules.activePlayerId?.(this.state) ?? null;
+  }
+
   persistedState(): PersistedMatch<State> {
     return structuredClone({
       format_version: 6 as const,

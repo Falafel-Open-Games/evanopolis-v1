@@ -15,6 +15,12 @@ export function buildSettlementEvidence(
   if (persisted.phase !== "finished" || settlement === null) {
     return undefined;
   }
+  const finalized_revision = persisted.recent_events.findLast(
+    (entry) => entry.event.type === "game_ended"
+  )?.revision;
+  if (finalized_revision === undefined) {
+    throw new Error("settlement_evidence_missing_game_ended_revision");
+  }
 
   const players = settlement.standings.map((standing) => {
     const seat = requiredPlayerSeat(persisted.players, standing.player_id);
@@ -49,7 +55,7 @@ export function buildSettlementEvidence(
     match_id: persisted.match_id,
     ruleset_id: "evanopolis_v1",
     mode: persisted.join_mode,
-    finalized_revision: persisted.revision,
+    finalized_revision,
     reason: settlement.reason,
     player_count: settlement.player_count,
     ticket_micro: persisted.state.ticket_micro,

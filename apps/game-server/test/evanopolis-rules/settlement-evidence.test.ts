@@ -12,7 +12,9 @@ test("paid settlement evidence binds ranked awards to wallets and payment logs",
   const second = buildSettlementEvidence(structuredClone(persisted));
 
   assert.deepEqual(second, first);
+  assert.deepEqual(buildSettlementEvidence({ ...persisted, revision: 11 }), first);
   assert.match(first?.evidence_sha256 ?? "", /^[0-9a-f]{64}$/);
+  assert.equal(first?.evidence.finalized_revision, 9);
   const players = first?.evidence.players as Record<string, unknown>[];
   assert.equal(players[0]?.wallet_address, walletAddress(1));
   assert.equal((players[0]?.payment as Record<string, unknown>).tx_hash, transactionHash(1));
@@ -102,7 +104,14 @@ function finishedMatch(join_mode: "free_play" | "paid_room"): PersistedMatch<Eva
       })
     })),
     spectators: [],
-    recent_events: [],
+    recent_events: [{
+      match_id: initial.match_id,
+      revision: 9,
+      event: {
+        type: "game_ended",
+        winner_player_id: "player_1"
+      }
+    }],
     turn_deadline_at: null
   };
 }
