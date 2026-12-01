@@ -87,6 +87,7 @@ printf '%s\n' \
     "  staged_paid_two_player_path: NOT_RUN" \
     "  browser_desktop_entry: NOT_RUN" \
     "  browser_smartphone_entry: NOT_RUN" \
+    "  deployment_evidence: OPERATOR_GENERATED_release-deployment-evidence.json" \
     "" \
     "operator_acceptance:" \
     "  target_environment: UNDECIDED" \

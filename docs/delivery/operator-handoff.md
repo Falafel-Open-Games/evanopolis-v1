@@ -1,14 +1,14 @@
 # Evanopolis V1 Operator Handoff
 
-Status: release-candidate baseline. Artifact identifiers remain placeholders
-until the candidate is frozen after the active delivery lanes land.
+Status: V1 release runbook. Exact artifact identifiers are supplied by the
+manifest attached to the frozen GitHub release candidate.
 
 Current validation evidence and any rejected-candidate reasons are recorded in
 [the September 25 candidate audit](2026-09-25-release-candidate-validation.md).
 
-This document is the starting point for deploying Evanopolis V1. It describes
-the repository as it exists on 2026-09-25; it does not claim that a
-client-controlled production environment has been deployed.
+This document is the starting point for deploying Evanopolis V1. A release
+manifest identifies the immutable artifacts; deployment acceptance remains an
+operator action and is never implied merely by creating a tag.
 
 For the canonical component, trust-boundary, and request-flow diagrams, see
 [`../architecture/architecture-overview.md`](../architecture/architecture-overview.md).
@@ -36,7 +36,8 @@ post-integration review-version sync produces both images for one candidate
 revision.
 
 Pushing an approved `v*` tag builds the web client from that exact revision and
-creates a draft GitHub prerelease containing the versioned archive,
+creates a draft GitHub prerelease containing the versioned web archive,
+settlement-consumer archive, standalone deployment verifier,
 `web-release-manifest.json`, `release-manifest.yaml`, and `SHA256SUMS`. The
 release manifest resolves the Game Server and Rooms API digests for the tagged
 source revision and pins the separately versioned private `tabletop-auth`
@@ -139,6 +140,23 @@ just game-server-smoke https://<game-server-host>
 curl -fsS https://<auth-host>/health
 ```
 
+For one machine-readable release check, use Node.js 24 or newer:
+
+```bash
+just verify-release-deployment \
+  https://<web-host> \
+  https://<auth-host> \
+  https://<rooms-api-host> \
+  https://<game-server-host> \
+  <expected-build-version> \
+  release-deployment-evidence.json
+```
+
+This checks all three HTTP health endpoints, the exact game-server build,
+wrapper build label, JavaScript, WebAssembly and versioned Godot pack, and a
+real WebSocket protocol request. Preserve the resulting JSON beside the
+release manifest. It contains endpoints and results but no secrets.
+
 Inspect service logs for configuration errors, upstream auth failures, room
 lookup failures, payment verification failures, and rejected admissions. Never
 log or paste full JWTs, wallet signatures, private keys, database URLs, Redis
@@ -170,6 +188,24 @@ URLs, or RPC URLs containing credentials into the handoff record.
 - Redis holds nonces and short-lived coordination state. Loss invalidates
   pending sign-ins but must not replace PostgreSQL backups.
 
+Before an upgrade, stop room creation and take consistent backups from the
+quickstart directory:
+
+```bash
+docker compose exec -T postgres pg_dump -U evanopolis -d tabletop_auth -Fc \
+  > tabletop-auth-and-matches.dump
+docker run --rm -v quickstart_rooms-data:/source:ro -v "$PWD":/backup \
+  alpine tar -czf /backup/rooms-data.tar.gz -C /source .
+cp .env release-manifest.yaml SHA256SUMS /secure/operator-backup/
+```
+
+The exact Compose project name controls the volume prefix; confirm it with
+`docker volume ls` before copying the command. Test restoration in a separate
+environment: restore PostgreSQL with `pg_restore --clean --if-exists`, restore
+the Rooms volume while its service is stopped, start one game-server replica,
+and run the complete deployment verifier. Never overwrite production data as
+a restore test.
+
 ## Upgrade and Rollback
 
 1. Record the running release manifest and back up Rooms API and auth data.
@@ -184,6 +220,13 @@ URLs, or RPC URLs containing credentials into the handoff record.
 Restarting or rolling back the game server disconnects clients temporarily,
 but persisted matches resume when players reconnect. Back up PostgreSQL before
 upgrades and verify reconnect recovery as part of the smoke path.
+
+The AWS quickstart requires `ROOMS_IMAGE` and `GAME_IMAGE` in `tag@digest`
+form plus the matching `EVANOPOLIS_BUILD_VERSION`; it has no old-image or
+`latest` fallback. Run `start.sh <release-web-archive.tar.gz>` for the initial
+installation. Continuous preview deployment resolves and stores image digests
+after pulling the source-revision tags and retains five web backups for a fast
+application rollback.
 
 ## First-Deployment Checklist
 
