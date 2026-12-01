@@ -1,6 +1,6 @@
 # December 1 Final AWS Acceptance
 
-Status: **accepted with two remaining V1-11 checks**  
+Status: **accepted**  
 Build: `lsrqwtys`  
 Match: `c1fe6b6e-2dba-44ba-a335-c06f6c4403b8`  
 Mode: paid, two players, `0.1 EVA` per seat
@@ -44,6 +44,14 @@ The completed match validated:
 
 No blocking or accepted cosmetic limitation was identified during the session.
 
+### Mobile paid-admission follow-up
+
+On the deployed `oqqqymzy` candidate, a real mobile wallet using Brave on
+Android created a paid room, completed the wallet payment, was admitted to its
+paid seat, and entered a three-player match alongside two desktop clients. This
+closes the mobile allowance, payment, verification, and admission check; the
+mobile client did not merely stop after SIWE sign-in.
+
 ## Settlement and Audit Evidence
 
 - Final revision: `137`.
@@ -62,15 +70,21 @@ No blocking or accepted cosmetic limitation was identified during the session.
 - Settlement discovery returned the match once at cursor `1`, with finalized
   revision `137` and `has_more: false`.
 
-## Remaining V1-11 Checks
+## Emergency-liquidation follow-up
 
-The fixed V1-11 exit condition still requires:
+Paid three-player match `ca62e202-3786-470b-b09f-9178e5e65e59` closed the final
+V1-11 check on deployed build `oqqqymzy`. At revision `171`, Player 3 drew
+`destiny_asics_customs` with a `0.003136 EVA` obligation and insufficient
+balance. At revision `172`, the authenticated compact journal recorded:
 
-1. one emergency liquidation on the final AWS build while the bank has enough
-   reserve to buy back at least one asset; and
-2. one real mobile-wallet allowance, payment, verification, and paid-seat
-   admission. Mobile sign-in is already accepted; the test wallet lacked EVA
-   for the payment portion.
+- four deterministic machine-lot liquidations;
+- `0.002385 EVA` credited to cover the exact shortfall;
+- `0.000751 EVA` of excess nominal value correctly forfeited;
+- complete resolution of the negative card;
+- replenishment leaving `0.008199 EVA` in the bank reserve;
+- one `emergency_liquidation_completed` event; and
+- no player-elimination event.
 
-These checks do not reopen the already accepted gameplay, settlement,
-affiliate integration, responsive layout, or reconnect behavior.
+The obligation resolved, Player 3 remained active, and the match continued.
+Together with the mobile paid-admission follow-up, this closes every fixed
+V1-11 production-acceptance condition.
