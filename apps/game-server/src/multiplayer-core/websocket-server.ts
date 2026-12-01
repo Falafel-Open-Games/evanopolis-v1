@@ -106,6 +106,39 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
       return;
     }
 
+    const settlement_list_url = settlementListUrl(request.method, request.url);
+    if (settlement_list_url !== undefined) {
+      if (
+        options.persistence === undefined
+        || options.settlement_api_token === undefined
+        || options.settlement_api_token === ""
+      ) {
+        sendHttpJson(response, 503, { ok: false, reason: "settlement_api_unconfigured" });
+        return;
+      }
+      if (!hasBearerToken(request.headers.authorization, options.settlement_api_token)) {
+        response.setHeader("www-authenticate", "Bearer");
+        sendHttpJson(response, 401, { ok: false, reason: "unauthorized" });
+        return;
+      }
+      const pagination = settlementPagination(settlement_list_url);
+      if (typeof pagination === "string") {
+        sendHttpJson(response, 400, { ok: false, reason: pagination });
+        return;
+      }
+      try {
+        const page = await options.persistence.listSettlements(pagination.after_cursor, pagination.limit);
+        response.setHeader("cache-control", "no-store");
+        sendHttpJson(response, 200, {
+          schema_version: 1,
+          ...page
+        });
+      } catch {
+        sendHttpJson(response, 503, { ok: false, reason: "persistence_unavailable" });
+      }
+      return;
+    }
+
     const settlement_match_id = settlementMatchId(request.method, request.url);
     if (settlement_match_id !== undefined) {
       if (
@@ -388,6 +421,30 @@ function settlementMatchId(method: string | undefined, request_url: string | und
   } catch {
     return undefined;
   }
+}
+
+function settlementListUrl(method: string | undefined, request_url: string | undefined): URL | undefined {
+  if (method !== "GET" || request_url === undefined) {
+    return undefined;
+  }
+  const url = new URL(request_url, "http://evanopolis.local");
+  return url.pathname === "/v1/settlements" ? url : undefined;
+}
+
+function settlementPagination(url: URL): { readonly after_cursor: string; readonly limit: number } | string {
+  const after_cursor = url.searchParams.get("after") ?? "0";
+  const limit_text = url.searchParams.get("limit") ?? "100";
+  if (!/^[0-9]+$/.test(after_cursor) || !/^[0-9]+$/.test(limit_text)) {
+    return "invalid_pagination";
+  }
+  if (BigInt(after_cursor) > 9_223_372_036_854_775_807n) {
+    return "invalid_pagination";
+  }
+  const limit = Number(limit_text);
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    return "invalid_pagination";
+  }
+  return { after_cursor, limit };
 }
 
 function journalMatchId(method: string | undefined, request_url: string | undefined): string | undefined {

@@ -21,9 +21,50 @@ Authorization: Bearer <EVANOPOLIS_SETTLEMENT_API_TOKEN>
 The token is an operator secret shared only with the payout/audit service. It
 is unrelated to player JWTs and must never appear in browser code or URLs.
 
+## Settlement discovery
+
+The payout/audit service discovers completed matches incrementally:
+
+```text
+GET /v1/settlements?after=<cursor>&limit=<1..100>
+Authorization: Bearer <EVANOPOLIS_SETTLEMENT_API_TOKEN>
+```
+
+`after` defaults to `0` and `limit` defaults to `100`. Cursors are opaque
+decimal strings and must be stored without numeric conversion.
+
+```json
+{
+  "schema_version": 1,
+  "items": [
+    {
+      "cursor": "184",
+      "match_id": "room id",
+      "finalized_revision": 273,
+      "finalized_at": "2026-12-01T13:42:10.000Z"
+    }
+  ],
+  "next_cursor": "184",
+  "has_more": false
+}
+```
+
+The consumer must durably enqueue every returned `match_id` before storing
+`next_cursor`, then fetch the immutable detail endpoint and use
+`match_id + evidence_sha256` as its idempotency key. An empty page returns the
+input cursor unchanged. `has_more` tells the consumer to request the next page
+immediately rather than waiting for its next polling interval.
+
+The discovery row is inserted in the same PostgreSQL transaction as the final
+state and `game_ended` journal entry. A match therefore cannot finish
+authoritatively without becoming discoverable. V1 does not track whether the
+external system has executed a payment; delivery and retry state belong to
+that consumer.
+
 ## Responses
 
-- `200`: immutable final evidence;
+- `200`: immutable final evidence or a discovery page;
+- `400 invalid_pagination`: discovery cursor or limit is invalid;
 - `401 unauthorized`: missing or incorrect bearer token;
 - `404 match_not_found`: no persisted match with that id;
 - `409 settlement_not_final`: the match exists but has not finished;

@@ -26,12 +26,30 @@ test("PostgreSQL persists the latest authoritative match revision", {
     await persistence.save(revision_one, first_entry);
     assert.deepEqual(await persistence.load(match_id), revision_one);
     assert.deepEqual(await persistence.loadJournal(match_id), [first_entry]);
+    assert.deepEqual((await persistence.listSettlements("0", 10)).items, []);
 
-    const second_entry = journalEntry(match_id, 2, "player_command");
+    const second_entry: MatchJournalEntry = {
+      ...journalEntry(match_id, 2, "player_command"),
+      events: [{ type: "game_ended", winner_player_id: "player_1" }]
+    };
     await persistence.save(revision_two, second_entry);
     await persistence.save({ ...revision_one, state: { marker: "stale-write" } });
     assert.deepEqual(await persistence.load(match_id), revision_two);
     assert.deepEqual(await persistence.loadJournal(match_id), [first_entry, second_entry]);
+    const settlement_page = await persistence.listSettlements("0", 10);
+    assert.equal(settlement_page.items.length, 1);
+    assert.deepEqual(settlement_page.items[0], {
+      cursor: settlement_page.items[0]?.cursor,
+      match_id,
+      finalized_revision: 2,
+      finalized_at: second_entry.occurred_at
+    });
+    assert.equal(settlement_page.next_cursor, settlement_page.items[0]?.cursor);
+    assert.equal(settlement_page.has_more, false);
+    assert.deepEqual(
+      await persistence.listSettlements(settlement_page.next_cursor, 10),
+      { items: [], next_cursor: settlement_page.next_cursor, has_more: false }
+    );
 
     await assert.rejects(
       persistence.save(revision_two, { ...second_entry, state_sha256: "f".repeat(64) }),
@@ -41,6 +59,7 @@ test("PostgreSQL persists the latest authoritative match revision", {
     assert.deepEqual(await persistence.loadJournal(match_id), [first_entry, second_entry]);
   } finally {
     await persistence.close();
+    await cleanup_pool.query("DELETE FROM evanopolis_settlement_index WHERE match_id = $1", [match_id]);
     await cleanup_pool.query("DELETE FROM evanopolis_match_journal WHERE match_id = $1", [match_id]);
     await cleanup_pool.query("DELETE FROM evanopolis_match_state WHERE match_id = $1", [match_id]);
     await cleanup_pool.end();
