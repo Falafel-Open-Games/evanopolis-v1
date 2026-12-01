@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { timingSafeEqual } from "node:crypto";
 import { WebSocketServer, type RawData, type WebSocket } from "ws";
 import { MatchRegistry } from "./match-registry.js";
 import type {
@@ -54,6 +55,7 @@ export interface ParsedJoinConfiguration {
   readonly join_mode?: "free_play" | "paid_room";
   readonly seat_client_id?: string;
   readonly seat_index?: number;
+  readonly admission_evidence?: Readonly<Record<string, JsonValue>> | undefined;
   readonly initial_state_options?: RulesInitialStateOptions | undefined;
   readonly log_fields?: Record<string, unknown> | undefined;
 }
@@ -74,6 +76,10 @@ export interface MatchWebSocketServerOptions<State, Snapshot, Definition> {
   readonly should_log_events?: boolean | undefined;
   readonly persistence?: MatchPersistence<State> | undefined;
   readonly turn_timeout_ms?: number | undefined;
+  readonly settlement_api_token?: string | undefined;
+  readonly build_settlement_evidence?: (
+    persisted: PersistedMatch<State>
+  ) => Readonly<Record<string, JsonValue>> | undefined;
 }
 
 let next_connection_index = 1;
@@ -87,7 +93,7 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
   });
   const should_log_events = options.should_log_events ?? true;
 
-  const server = createServer((request, response) => {
+  const server = createServer(async (request, response) => {
     if (request.method === "GET" && request.url === "/health") {
       response.writeHead(200, { "content-type": "application/json" });
       response.end(
@@ -97,6 +103,49 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
           version: options.build_version
         })
       );
+      return;
+    }
+
+    const settlement_match_id = settlementMatchId(request.method, request.url);
+    if (settlement_match_id !== undefined) {
+      if (
+        options.persistence === undefined
+        || options.build_settlement_evidence === undefined
+        || options.settlement_api_token === undefined
+        || options.settlement_api_token === ""
+      ) {
+        sendHttpJson(response, 503, { ok: false, reason: "settlement_api_unconfigured" });
+        return;
+      }
+      if (!hasBearerToken(request.headers.authorization, options.settlement_api_token)) {
+        response.setHeader("www-authenticate", "Bearer");
+        sendHttpJson(response, 401, { ok: false, reason: "unauthorized" });
+        return;
+      }
+      let persisted: PersistedMatch<State> | undefined;
+      try {
+        persisted = registry.get(settlement_match_id)?.persistedState()
+          ?? await options.persistence.load(settlement_match_id);
+      } catch {
+        sendHttpJson(response, 503, { ok: false, reason: "persistence_unavailable" });
+        return;
+      }
+      if (persisted === undefined) {
+        sendHttpJson(response, 404, { ok: false, reason: "match_not_found" });
+        return;
+      }
+      try {
+        const evidence = options.build_settlement_evidence(persisted);
+        if (evidence === undefined) {
+          sendHttpJson(response, 409, { ok: false, reason: "settlement_not_final" });
+          return;
+        }
+        response.setHeader("cache-control", "no-store");
+        sendHttpJson(response, 200, evidence);
+      } catch (error: unknown) {
+        console.error("settlement evidence unavailable", error);
+        sendHttpJson(response, 500, { ok: false, reason: "settlement_evidence_unavailable" });
+      }
       return;
     }
 
@@ -271,6 +320,41 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
   return server;
 }
 
+function settlementMatchId(method: string | undefined, request_url: string | undefined): string | undefined {
+  if (method !== "GET" || request_url === undefined) {
+    return undefined;
+  }
+  const pathname = new URL(request_url, "http://evanopolis.local").pathname;
+  const match = pathname.match(/^\/v1\/settlements\/([^/]+)$/);
+  if (match === null) {
+    return undefined;
+  }
+  try {
+    const match_id = decodeURIComponent(match[1]!);
+    return match_id === "" ? undefined : match_id;
+  } catch {
+    return undefined;
+  }
+}
+
+function hasBearerToken(authorization: string | undefined, expected_token: string): boolean {
+  if (authorization === undefined || !authorization.startsWith("Bearer ")) {
+    return false;
+  }
+  const received = Buffer.from(authorization.slice("Bearer ".length), "utf8");
+  const expected = Buffer.from(expected_token, "utf8");
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
+
+function sendHttpJson(
+  response: import("node:http").ServerResponse,
+  status: number,
+  body: Readonly<Record<string, unknown>>
+): void {
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(JSON.stringify(body));
+}
+
 async function handleSocketMessage<State, Snapshot, Definition>(
   registry: MatchRegistry<State, Snapshot, Definition>,
   sessions: ReadonlySet<ClientSession>,
@@ -335,7 +419,11 @@ async function handleSocketMessage<State, Snapshot, Definition>(
       join_mode
     );
     const state_before_join = match.persistedState();
-    const accepted_join = match.join(seat_client_id, join_configuration.seat_index);
+    const accepted_join = match.join(
+      seat_client_id,
+      join_configuration.seat_index,
+      join_configuration.admission_evidence
+    );
     match.refreshTurnDeadline(Date.now(), turn_timeout_ms);
     if (!await persistMatch(options.persistence, match, state_before_join, session.socket)) {
       return;

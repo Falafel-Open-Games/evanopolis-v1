@@ -151,6 +151,10 @@ URLs, or RPC URLs containing credentials into the handoff record.
   match when a player reconnects after a restart. Keep one game-server replica:
   command serialization remains in-process and concurrent replicas are not yet
   supported.
+- Configure `EVANOPOLIS_SETTLEMENT_API_TOKEN` as a separate random secret and
+  disclose it only to the external payout/audit service. Rotate it by updating
+  both systems; it is not a player JWT and must never be embedded in the web
+  client. Settlement queries use `GET /v1/settlements/:match_id` over HTTPS.
 - Rooms metadata is a JSON file written atomically by one Rooms API process.
   Mount durable storage at the configured file location, run one writer, and
   snapshot the volume before upgrades. There is no built-in retention or

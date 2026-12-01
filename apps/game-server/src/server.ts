@@ -5,6 +5,7 @@ import { describeEvanopolisAcceptedCommand } from "./evanopolis-rules/debug-logs
 import { EvanopolisRulesAdapter } from "./evanopolis-rules/evanopolis-rules-adapter.js";
 import type { EvanopolisMatchState } from "./evanopolis-rules/evanopolis-state.js";
 import { parseEvanopolisJoinConfiguration } from "./evanopolis-rules/room-options.js";
+import { buildSettlementEvidence } from "./evanopolis-rules/settlement-evidence.js";
 import { PostgresMatchPersistence } from "./multiplayer-core/postgres-match-persistence.js";
 import { createMatchWebSocketServer } from "./multiplayer-core/websocket-server.js";
 
@@ -27,6 +28,11 @@ export function createHealthServer() {
     parse_join_configuration: parseEvanopolisJoinConfiguration,
     describe_accepted_command: describeEvanopolisAcceptedCommand,
     should_log_events: ShouldLogServerEvents,
+    settlement_api_token: process.env.EVANOPOLIS_SETTLEMENT_API_TOKEN?.trim(),
+    build_settlement_evidence: (persisted) => {
+      const envelope = buildSettlementEvidence(persisted);
+      return envelope === undefined ? undefined : { ...envelope };
+    },
     ...(persistence === undefined ? {} : { persistence })
   });
 }

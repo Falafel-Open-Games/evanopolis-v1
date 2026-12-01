@@ -42,6 +42,7 @@ func _run() -> void:
     _assert_true(_contains_label_fragment(canvas_layer, "1.001 EVA"), "results show captured prize fund")
     _assert_true(_contains_label_text(canvas_layer, "#4  JOGADOR 6"), "results include zero-award fourth place")
     _assert_true(_contains_label_text(canvas_layer, "#6  JOGADOR 4  ·  VOCÊ"), "results identify the local row")
+    _assert_true(_contains_label_text(canvas_layer, "ID da partida: six-player"), "results expose the authoritative match id")
     _assert_equal(_count_named_standings(canvas_layer), 6, "results render all six standings")
 
     var first_root: Control = presenter.presentation_root

@@ -31,6 +31,7 @@ export interface PlayerSeat {
   readonly client_id: string;
   readonly seat_index: number;
   readonly connected: boolean;
+  readonly admission_evidence?: Readonly<Record<string, JsonValue>> | undefined;
 }
 
 export interface SpectatorSeat {
