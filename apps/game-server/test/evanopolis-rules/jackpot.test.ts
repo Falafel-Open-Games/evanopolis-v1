@@ -145,7 +145,11 @@ test("game end transfers the complete remaining jackpot to the final prize fund 
   );
   assert.equal(
     result.state.final_prize_fund_micro,
-    final_prize_fund_before_micro + jackpot_balance_micro
+    0
+  );
+  assert.equal(
+    result.state.final_settlement?.total_final_prize_fund_micro,
+    final_prize_fund_before_micro + jackpot_balance_micro + initial_state.bank_reserve_micro
   );
   assert.deepEqual(
     (result.events ?? []).filter((event) => event.type === "jackpot_transferred_to_final_prize_fund"),
@@ -160,8 +164,9 @@ test("game end transfers the complete remaining jackpot to the final prize fund 
     }
     ]
   );
-  assert.deepEqual((result.events ?? []).slice(-2).map((event) => event.type), [
+  assert.deepEqual((result.events ?? []).slice(-3).map((event) => event.type), [
     "jackpot_transferred_to_final_prize_fund",
+    "final_prizes_settled",
     "game_ended"
   ]);
 });

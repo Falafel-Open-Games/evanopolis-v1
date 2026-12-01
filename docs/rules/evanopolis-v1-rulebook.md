@@ -456,8 +456,9 @@ presentation, and idempotency requirements.
 ## 16. Current Operational Limitations
 
 - Referral treasury settlement and external burn execution are not implemented.
-- Persisted second/third-place ranking and final-prize payouts are not
-  implemented.
+- The authoritative final ranking and prize allocations are persisted, but the
+  complete shared final-results presentation is not yet implemented in the
+  game client.
 - Active matches currently live in server memory. A server restart can make an
   active match unavailable unless persistence or recovery is added.
 

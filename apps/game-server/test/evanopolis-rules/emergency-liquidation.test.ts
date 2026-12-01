@@ -23,6 +23,8 @@ function baseState(overrides: Partial<EvanopolisMatchState> = {}): EvanopolisMat
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: true,
     players: [

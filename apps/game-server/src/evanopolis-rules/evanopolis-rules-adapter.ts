@@ -47,6 +47,7 @@ import {
 } from "./economy.js";
 import type {
   EvanopolisDefinition,
+  EvanopolisFinalSettlement,
   EvanopolisMatchState,
   EvanopolisPlayerState,
   EvanopolisSnapshot,
@@ -59,6 +60,7 @@ import {
   type EvanopolisEntryFeeTier
 } from "./economy-profile.js";
 import { formatEvaMicro } from "./eva-money.js";
+import { createFinalSettlement } from "./final-settlement.js";
 import {
   clearBankruptPlayerAssets,
   emergencyLiquidationForObligation,
@@ -142,6 +144,8 @@ export class EvanopolisRulesAdapter
       final_prize_fund_micro: 0,
       referral_balance_micro: 0,
       burned_eva_micro: 0,
+      elimination_order: [],
+      final_settlement: null,
       active_player_index: 0,
       has_rolled_current_turn: false,
       players: Array.from({ length: player_count }, (_value, index) => ({
@@ -351,6 +355,8 @@ export class EvanopolisRulesAdapter
       final_prize_fund_micro: state.final_prize_fund_micro,
       referral_balance_micro: state.referral_balance_micro,
       burned_eva_micro: state.burned_eva_micro,
+      elimination_order: state.elimination_order,
+      final_settlement: state.final_settlement,
       has_rolled_current_turn: state.has_rolled_current_turn,
       ...(local_player === undefined ? {} : { local_player_id: local_player.player_id }),
       active_player_id: state.players[state.active_player_index]?.player_id ?? "",
@@ -1052,10 +1058,16 @@ export class EvanopolisRulesAdapter
     const winner_player_id = active_players.length === 1
       ? active_players[0]?.player_id ?? ""
       : "";
-    const jackpot_settlement = settleJackpotAtGameEnd(
-      state.jackpot_balance_micro,
-      state.final_prize_fund_micro
-    );
+    const elimination_order = appendEliminatedPlayer(state.elimination_order, active_player.player_id);
+    const final_settlement = active_players.length === 1
+      ? createFinalSettlement(state.match_id, delivered_players, elimination_order, {
+        locked_final_prize_fund_micro: state.final_prize_fund_micro,
+        remaining_bank_reserve_micro: state.bank_reserve_micro,
+        unawarded_jackpot_micro: state.jackpot_balance_micro,
+        referral_balance_micro: state.referral_balance_micro,
+        burned_eva_micro: state.burned_eva_micro
+      })
+      : null;
     const events: MatchEvent[] = [
       {
         type: "player_eliminated",
@@ -1075,8 +1087,8 @@ export class EvanopolisRulesAdapter
       }
     ];
     events.push(...delivery.events);
-    if (active_players.length === 1) {
-      events.push(...jackpot_settlement.events);
+    if (final_settlement !== null) {
+      events.push(...finalSettlementEvents(final_settlement));
       events.push({
         type: "game_ended",
         winner_player_id,
@@ -1091,8 +1103,11 @@ export class EvanopolisRulesAdapter
         active_player_index: next_player_index,
         has_rolled_current_turn: false,
         players: delivered_players,
-        jackpot_balance_micro: jackpot_settlement.jackpot_balance_micro,
-        final_prize_fund_micro: jackpot_settlement.final_prize_fund_micro,
+        jackpot_balance_micro: final_settlement === null ? state.jackpot_balance_micro : 0,
+        bank_reserve_micro: final_settlement === null ? state.bank_reserve_micro : 0,
+        final_prize_fund_micro: final_settlement === null ? state.final_prize_fund_micro : 0,
+        elimination_order,
+        final_settlement,
         terrain_ownership,
         special_property_ownership,
         terrain_developments: delivery.terrain_developments,
@@ -1170,10 +1185,17 @@ export class EvanopolisRulesAdapter
     const winner_player_id = active_players.length === 1
       ? active_players[0]?.player_id ?? ""
       : "";
-    const jackpot_settlement = settleJackpotAtGameEnd(
-      state.jackpot_balance_micro,
-      state.final_prize_fund_micro
-    );
+    const elimination_order = appendEliminatedPlayer(state.elimination_order, active_player.player_id);
+    const bank_reserve_after_return_micro = state.bank_reserve_micro + returned_balance_micro;
+    const final_settlement = active_players.length === 1
+      ? createFinalSettlement(state.match_id, delivered_players, elimination_order, {
+        locked_final_prize_fund_micro: state.final_prize_fund_micro,
+        remaining_bank_reserve_micro: bank_reserve_after_return_micro,
+        unawarded_jackpot_micro: state.jackpot_balance_micro,
+        referral_balance_micro: state.referral_balance_micro,
+        burned_eva_micro: state.burned_eva_micro
+      })
+      : null;
     const events: MatchEvent[] = [
       {
         type: "player_eliminated",
@@ -1193,8 +1215,8 @@ export class EvanopolisRulesAdapter
       }
     ];
     events.push(...delivery.events);
-    if (active_players.length === 1) {
-      events.push(...jackpot_settlement.events);
+    if (final_settlement !== null) {
+      events.push(...finalSettlementEvents(final_settlement));
       events.push({
         type: "game_ended",
         winner_player_id,
@@ -1209,9 +1231,11 @@ export class EvanopolisRulesAdapter
         active_player_index: next_player_index,
         has_rolled_current_turn: false,
         players: delivered_players,
-        jackpot_balance_micro: jackpot_settlement.jackpot_balance_micro,
-        final_prize_fund_micro: jackpot_settlement.final_prize_fund_micro,
-        bank_reserve_micro: state.bank_reserve_micro + returned_balance_micro,
+        jackpot_balance_micro: final_settlement === null ? state.jackpot_balance_micro : 0,
+        final_prize_fund_micro: final_settlement === null ? state.final_prize_fund_micro : 0,
+        bank_reserve_micro: final_settlement === null ? bank_reserve_after_return_micro : 0,
+        elimination_order,
+        final_settlement,
         terrain_ownership: cleared_assets.terrain_ownership,
         special_property_ownership: cleared_assets.special_property_ownership,
         terrain_developments: delivery.terrain_developments,
@@ -1443,36 +1467,44 @@ function commitRandomSeed(random_seed: string): string {
   return createHash("sha256").update(random_seed, "utf8").digest("hex");
 }
 
-function settleJackpotAtGameEnd(
-  jackpot_balance_micro: number,
-  final_prize_fund_micro: number
-): {
-  jackpot_balance_micro: number;
-  final_prize_fund_micro: number;
-  events: MatchEvent[];
-} {
-  if (jackpot_balance_micro === 0) {
-    return {
-      jackpot_balance_micro,
-      final_prize_fund_micro,
-      events: []
-    };
+function appendEliminatedPlayer(
+  elimination_order: readonly string[],
+  player_id: string
+): readonly string[] {
+  if (elimination_order.includes(player_id)) {
+    throw new Error(`Player already recorded as eliminated: ${player_id}`);
   }
-  const combined_final_prize_fund_micro = final_prize_fund_micro + jackpot_balance_micro;
-  return {
-    jackpot_balance_micro: 0,
-    final_prize_fund_micro: combined_final_prize_fund_micro,
-    events: [
-      {
-        type: "jackpot_transferred_to_final_prize_fund",
-        amount_micro: jackpot_balance_micro,
-        amount_eva: Number(formatEvaMicro(jackpot_balance_micro)),
-        jackpot_balance_after_micro: 0,
-        final_prize_fund_after_micro: combined_final_prize_fund_micro,
-        reason: "match_ended"
-      }
-    ]
-  };
+  return [...elimination_order, player_id];
+}
+
+function finalSettlementEvents(settlement: EvanopolisFinalSettlement): MatchEvent[] {
+  const events: MatchEvent[] = [];
+  if (settlement.unawarded_jackpot_micro > 0) {
+    events.push({
+      type: "jackpot_transferred_to_final_prize_fund",
+      amount_micro: settlement.unawarded_jackpot_micro,
+      amount_eva: Number(formatEvaMicro(settlement.unawarded_jackpot_micro)),
+      jackpot_balance_after_micro: 0,
+      final_prize_fund_after_micro: settlement.locked_final_prize_fund_micro
+        + settlement.unawarded_jackpot_micro,
+      reason: "match_ended"
+    });
+  }
+  events.push({
+    type: "final_prizes_settled",
+    match_id: settlement.match_id,
+    reason: settlement.reason,
+    player_count: settlement.player_count,
+    locked_final_prize_fund_micro: settlement.locked_final_prize_fund_micro,
+    remaining_bank_reserve_micro: settlement.remaining_bank_reserve_micro,
+    unawarded_jackpot_micro: settlement.unawarded_jackpot_micro,
+    total_final_prize_fund_micro: settlement.total_final_prize_fund_micro,
+    total_final_prize_fund_eva: settlement.total_final_prize_fund_eva,
+    referral_balance_micro: settlement.referral_balance_micro,
+    burned_eva_micro: settlement.burned_eva_micro,
+    standings: settlement.standings.map((standing) => ({ ...standing }))
+  });
+  return events;
 }
 
 function liquidationPaymentEvents(

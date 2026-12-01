@@ -206,7 +206,10 @@ require acknowledgement to make settlement authoritative.
 
 ## 9. Implementation Slice
 
-The minimum complete implementation is:
+The minimum complete implementation is listed below. Items 1 through 6 and the
+server-side snapshot/reconnect portion of item 8 are implemented. Client
+presentation, the authenticated settlement API, and their end-to-end
+acceptance remain open.
 
 1. Persist elimination order when bankruptcy eliminates a player.
 2. Derive complete standings when only one active player remains.
@@ -227,8 +230,8 @@ or ticket-pricing rules.
 The V1 ranking and final-prize settlement are complete when all of the following
 are demonstrated:
 
-- two-, three-, and four-player elimination orders produce the correct complete
-  standings;
+- every supported room size from two through six players produces the correct
+  complete standings;
 - disconnect and timeout do not independently change ranking;
 - a three-or-more-player match awards exactly `50 / 30 / 20`;
 - a two-player match awards exactly `60 / 40`;

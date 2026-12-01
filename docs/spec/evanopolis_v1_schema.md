@@ -927,7 +927,40 @@ player-creditor transfer and emits `player_eliminated`:
 ```
 
 If the eliminated player was the next-to-last active player, the same accepted
-command also emits:
+command first emits the immutable `final_prizes_settled` record and then emits:
+
+```json
+{
+  "type": "final_prizes_settled",
+  "match_id": "demo",
+  "player_count": 2,
+  "total_final_prize_fund_micro": 1250000,
+  "locked_final_prize_fund_micro": 0,
+  "remaining_bank_reserve_micro": 1000000,
+  "unawarded_jackpot_micro": 250000,
+  "referral_balance_micro": 0,
+  "burned_eva_micro": 0,
+  "standings": [
+    {
+      "rank": 1,
+      "player_id": "player_1",
+      "gameplay_balance_micro": 50500000,
+      "prize_award_micro": 750000,
+      "total_due_micro": 51250000
+    },
+    {
+      "rank": 2,
+      "player_id": "player_2",
+      "gameplay_balance_micro": 0,
+      "prize_award_micro": 500000,
+      "total_due_micro": 500000
+    }
+  ],
+  "reason": "last_player_standing"
+}
+```
+
+The same accepted command finally emits:
 
 ```json
 {
@@ -937,6 +970,11 @@ command also emits:
 }
 ```
 
-Future dynamic fields may include terrain development, money, cards, jail
-state, bank accounting buckets, match-end/ranking state, and richer purchase
-options.
+Every `match_snapshot` contains `elimination_order` and `final_settlement`.
+Before game end, `final_settlement` is `null`. At game end it contains the same
+fund capture and ordered standings as the settlement event, so reconnecting
+clients consume the persisted result rather than replaying events or
+recalculating awards. The live jackpot, operational reserve, and locked final
+fund ledgers are zero after capture.
+
+Future dynamic fields may include richer purchase options.

@@ -386,6 +386,8 @@ test("paid Start reward pays zero when the bank reserve is empty", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     players: initial_state.players.map((player, index) => index === 0
       ? { ...player, position: 34 }
       : player)
@@ -640,6 +642,8 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: true,
     players: [
@@ -721,10 +725,23 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
   assert.equal(game_over_result.state.players[0]?.eva_balance, 0);
   assert.equal(game_over_result.state.players[1]?.eva_balance, 50);
   assert.equal(game_over_result.state.jackpot_balance_micro, 0);
-  assert.equal(game_over_result.state.final_prize_fund_micro, 250_000);
+  assert.equal(game_over_result.state.final_prize_fund_micro, 0);
   assert.equal(game_over_result.state.pending_card_resolution, null);
   assert.deepEqual(game_over_result.state.terrain_ownership, []);
-  assert.equal(game_over_result.state.bank_reserve_micro, 1_000_000);
+  assert.equal(game_over_result.state.bank_reserve_micro, 0);
+  assert.deepEqual(game_over_result.state.elimination_order, ["player_1"]);
+  assert.equal(game_over_result.state.final_settlement?.total_final_prize_fund_micro, 1_250_000);
+  assert.deepEqual(
+    game_over_result.state.final_settlement?.standings.map((standing) => ({
+      rank: standing.rank,
+      player_id: standing.player_id,
+      prize_award_micro: standing.prize_award_micro
+    })),
+    [
+      { rank: 1, player_id: "player_2", prize_award_micro: 750_000 },
+      { rank: 2, player_id: "player_1", prize_award_micro: 500_000 }
+    ]
+  );
   assert.deepEqual(game_over_result.events, [
     {
       type: "player_eliminated",
@@ -749,6 +766,41 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
       jackpot_balance_after_micro: 0,
       final_prize_fund_after_micro: 250_000,
       reason: "match_ended"
+    },
+    {
+      type: "final_prizes_settled",
+      match_id: "demo",
+      player_count: 2,
+      total_final_prize_fund_micro: 1_250_000,
+      total_final_prize_fund_eva: 1.25,
+      locked_final_prize_fund_micro: 0,
+      remaining_bank_reserve_micro: 1_000_000,
+      unawarded_jackpot_micro: 250_000,
+      referral_balance_micro: 0,
+      burned_eva_micro: 0,
+      standings: [
+        {
+          rank: 1,
+          player_id: "player_2",
+          gameplay_balance_micro: 50_000_000,
+          gameplay_balance_eva: 50,
+          prize_award_micro: 750_000,
+          prize_award_eva: 0.75,
+          total_due_micro: 50_750_000,
+          total_due_eva: 50.75
+        },
+        {
+          rank: 2,
+          player_id: "player_1",
+          gameplay_balance_micro: 0,
+          gameplay_balance_eva: 0,
+          prize_award_micro: 500_000,
+          prize_award_eva: 0.5,
+          total_due_micro: 500_000,
+          total_due_eva: 0.5
+        }
+      ],
+      reason: "last_player_standing"
     },
     {
       type: "game_ended",
@@ -826,6 +878,8 @@ test("paid positive card reward pays zero when the bank reserve is empty", () =>
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     pending_card_resolution: {
       deck_id: "luck",
       card_id: "luck_unexpected_client",
@@ -995,6 +1049,8 @@ test("active player cannot purchase terrain without enough EVA", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: true,
     players: [
@@ -1150,6 +1206,8 @@ test("active player cannot purchase special property without enough EVA", () => 
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: true,
     players: [
@@ -1409,6 +1467,8 @@ test("active player cannot pay rent without enough EVA", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: true,
     players: [
@@ -1486,6 +1546,8 @@ test("player-creditor insolvency transfers remaining assets without partial paym
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: true,
     players: [
@@ -1591,6 +1653,41 @@ test("player-creditor insolvency transfers remaining assets without partial paym
       next_player_id: "player_1"
     },
     {
+      type: "final_prizes_settled",
+      match_id: "demo",
+      player_count: 2,
+      total_final_prize_fund_micro: 0,
+      total_final_prize_fund_eva: 0,
+      locked_final_prize_fund_micro: 0,
+      remaining_bank_reserve_micro: 0,
+      unawarded_jackpot_micro: 0,
+      referral_balance_micro: 0,
+      burned_eva_micro: 0,
+      standings: [
+        {
+          rank: 1,
+          player_id: "player_1",
+          gameplay_balance_micro: 50_500_000,
+          gameplay_balance_eva: 50.5,
+          prize_award_micro: 0,
+          prize_award_eva: 0,
+          total_due_micro: 50_500_000,
+          total_due_eva: 50.5
+        },
+        {
+          rank: 2,
+          player_id: "player_2",
+          gameplay_balance_micro: 0,
+          gameplay_balance_eva: 0,
+          prize_award_micro: 0,
+          prize_award_eva: 0,
+          total_due_micro: 0,
+          total_due_eva: 0
+        }
+      ],
+      reason: "last_player_standing"
+    },
+    {
       type: "game_ended",
       winner_player_id: "player_1",
       reason: "last_player_standing"
@@ -1619,6 +1716,8 @@ test("emergency liquidation pays rent and matches turn-timeout resolution", () =
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: true,
     players: [
@@ -1715,6 +1814,8 @@ test("emergency liquidation pays a negative card back into the operational reser
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: true,
     players: [
@@ -1799,6 +1900,8 @@ test("owner landing on their own terrain does not create pending rent", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: false,
     players: [
@@ -1893,6 +1996,8 @@ test("player can order owned terrain development and pays importer commission", 
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: false,
     players: [
@@ -2007,6 +2112,8 @@ test("custom-ticket development preserves the remainder after importer commissio
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: false,
     players: [
@@ -2094,6 +2201,8 @@ test("player can still order owned terrain development without importer ownershi
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: false,
     players: [
@@ -2180,6 +2289,8 @@ test("owning both importers raises development commission to 20 percent", () => 
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: false,
     players: [
@@ -2420,6 +2531,8 @@ test("paid development orders are delivered automatically when the owner turn st
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 2,
     has_rolled_current_turn: true,
     players: [
@@ -2564,6 +2677,8 @@ test("delivered terrain development increases future rent", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: false,
     players: [
@@ -2642,6 +2757,8 @@ test("special property rent bonuses increase future rent", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: false,
     players: [
@@ -2737,6 +2854,8 @@ test("owning all city terrain at level 5 doubles rent", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: false,
     players: [
@@ -2845,6 +2964,8 @@ test("special rent bonuses stack with full city level 5 monopoly", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 1,
     has_rolled_current_turn: false,
     players: [
@@ -2985,6 +3106,8 @@ function stateReadyToRollAt(position: number, random_seed: string): EvanopolisMa
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: false,
     players: [
@@ -3222,6 +3345,8 @@ test("ending a turn skips players who are game over", () => {
     final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
+    elimination_order: [],
+    final_settlement: null,
     active_player_index: 0,
     has_rolled_current_turn: true,
     players: [
