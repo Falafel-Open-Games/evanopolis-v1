@@ -209,6 +209,50 @@ existing blockchain ticket path, a client prepaid-credit integration, or both.
 DNS, TLS, credentials, and client infrastructure are not delivered by this
 repository.
 
+### External referral contract observation
+
+The December 1, 2026 paid AWS acceptance used the client-provided
+`MultiLevelReferral` contract at
+`0x841e0fbf91ce1654e8f7023e9168e83698fa7123`. Evanopolis correctly supplied
+the intended direct referrers, and the payment receipts conserved each
+`0.1 EVA` admission as `0.002 EVA` sent to that contract plus `0.098 EVA`
+sent to custody. This admission-time referral is already funded on-chain and
+must not be paid again by the settlement consumer.
+
+The deployed contract keeps affiliate proceeds in its public
+`pendingRewards(address)` ledger. It does not transfer EVA directly to an
+affiliate during admission, so MetaMask activity and the wallet's spendable
+balance do not change at that time. The affiliate wallet must call
+`withdrawRewards()` to transfer its complete pending balance. Providing an
+affiliate balance or withdrawal interface belongs to the client contract
+experience and is not implemented by Evanopolis.
+
+The acceptance wallets exposed a contract-level cycle:
+
+```text
+0x20752daFA6AbB5AF33b5073Fa2A37cD37B552985
+  -> 0x4F4f356399805566AEBBFf951A1B8F6F6b73EA58
+  -> 0x20752daFA6AbB5AF33b5073Fa2A37cD37B552985
+```
+
+`MultiLevelReferral._maybeAssignReferrer` rejects direct self-referral but does
+not reject a potential referrer whose existing ancestry reaches the player.
+The five-level reward traversal therefore revisits wallets in a cycle and
+allocates multiple levels to the same participants. At the observation time,
+the public pending balances were `0.12942 EVA` and `0.28758 EVA` respectively;
+these totals include earlier test traffic and are recorded only as diagnostic
+evidence.
+
+The client contract team should reject an assignment when walking the proposed
+referrer's ancestry reaches the player, and should define a migration or new
+deployment for already-cyclic immutable mappings. The relevant contract source
+copy is maintained in the sibling `tabletop-auth` repository at
+`docs/appendices/contracts/MultiLevelReferral.sol`. Contract modification,
+migration, affiliate withdrawal UX, and custody of affiliate wallets are
+outside this repository's delivery scope. This observation does not change
+the Evanopolis settlement totals: the game consumes only the verified 98%
+net pool and records the 2% admission allocation separately as evidence.
+
 The current project-hosted Fly and GitHub Pages services are staging evidence,
 not proof of deployment in the client's environment. See
 `docs/deployment/staging-paid-flow.md` for the last recorded staged paid-path
