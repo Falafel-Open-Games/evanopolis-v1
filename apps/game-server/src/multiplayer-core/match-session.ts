@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type {
   CommandEnvelope,
   CommandResult,
@@ -80,7 +81,7 @@ export class MatchSession<State, Snapshot, Definition> {
       }
       if (
         admission_evidence !== undefined
-        && JSON.stringify(existing_player.admission_evidence) !== JSON.stringify(admission_evidence)
+        && !isDeepStrictEqual(existing_player.admission_evidence, admission_evidence)
       ) {
         throw new Error("paid_admission_evidence_mismatch");
       }

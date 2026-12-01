@@ -400,3 +400,31 @@ test("paid admission evidence is durable and must match on reconnect", () => {
     /paid_admission_evidence_mismatch/
   );
 });
+
+test("paid admission evidence survives persistence with reordered object keys", () => {
+  const match = createMatch();
+  const client_id = "wallet:0x0000000000000000000000000000000000000001";
+  const evidence = {
+    wallet_address: "0x0000000000000000000000000000000000000001",
+    payment_tx_hash: `0x${"a".repeat(64)}`,
+    payment_log_index: 2,
+    payment_block_number: 100,
+    payment_amount_token_atomic: "100000000000000000",
+    payment_net_amount_token_atomic: "98000000000000000",
+    payment_potential_referrer: "0x0000000000000000000000000000000000000002"
+  };
+
+  match.join(client_id, 0, evidence);
+  const persisted = match.persistedState();
+  const restored = MatchSession.restore({
+    ...persisted,
+    players: persisted.players.map((player) => ({
+      ...player,
+      admission_evidence: player.admission_evidence === undefined
+        ? undefined
+        : Object.fromEntries(Object.entries(player.admission_evidence).reverse())
+    }))
+  }, new FakeRulesAdapter());
+
+  assert.doesNotThrow(() => restored.join(client_id, 0, evidence));
+});
