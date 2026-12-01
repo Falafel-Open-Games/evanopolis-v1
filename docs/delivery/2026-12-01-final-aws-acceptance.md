@@ -88,3 +88,52 @@ balance. At revision `172`, the authenticated compact journal recorded:
 The obligation resolved, Player 3 remained active, and the match continued.
 Together with the mobile paid-admission follow-up, this closes every fixed
 V1-11 production-acceptance condition.
+
+## RC4 restart and complete-match follow-up
+
+The same paid three-player match later crossed an AWS game-server deployment
+while still active. PostgreSQL retained the complete authoritative state at
+revision `238`, but the first reconnect exposed an order-sensitive comparison
+of paid-admission JSON: PostgreSQL `jsonb` returned the same evidence fields in
+a different key order, and the server incorrectly reported
+`paid_admission_evidence_mismatch`. PR #58 replaced textual serialization
+comparison with structural equality and added a persistence-order regression
+test.
+
+After the hotfix deployment, all three paid seats recovered the existing match,
+including the Android mobile-wallet player. The clients resumed the preserved
+positions, balances, properties, developments, history, and turn sequence. The
+match then continued normally through revision `375` and finished with Player 1
+as the last player standing. No migration, replay, replacement room, or manual
+database repair was required.
+
+The continued match also produced rare live rule coverage:
+
+- Player 1 acquired the fourth Asuncion terrain through Player 3's bankruptcy
+  and later purchased the remaining unowned Asuncion terrain.
+- With three terrains at level 5 and the fourth development still in transit,
+  the portfolio continued to show the ordinary special-property-adjusted rent
+  of `0.018816 EVA`.
+- Once all four Asuncion terrains reached level 5, every portfolio entry changed
+  to `0.037632 EVA`, exactly applying the complete-city `2x` multiplier after
+  the owner's `1.5x` special-property multiplier.
+- No opponent landed on those terrains before the match ended, so the doubled
+  rent calculation and UI were validated, while an actual doubled rent payment
+  was not exercised.
+
+Final audit evidence:
+
+- Final revision: `375`.
+- Evidence SHA-256:
+  `39a2388817b77c6f8f3dbcbd7260b6eb47785d645a983b2da7e497c375259507`.
+- Winner total due: `0.104854 EVA`.
+- Second-place total due: `0.045165 EVA`.
+- Third-place total due: `0.030110 EVA`.
+- Admission referral: `0.006000 EVA`.
+- Gameplay referral ledger: `0.085424 EVA`.
+- Burn ledger: `0.028447 EVA`.
+- Conservation delta: zero.
+
+This follow-up validates the RC4 recovery fix against the original paid match
+that exposed it and demonstrates that the recovered match could still reach an
+auditable final settlement.
