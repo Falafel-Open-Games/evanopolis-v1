@@ -2,6 +2,11 @@
 
 Status: approved delivery checklist.
 
+Daily progress and the fixed remaining milestone count are maintained in the
+[V1 Delivery Dashboard](v1-delivery-dashboard.md). This checklist defines the
+formal acceptance gates; it must not be used to create a second execution
+queue.
+
 The immediate technical handoff work is organized in the
 [September 22–25 handoff plan](2026-09-22-to-25-handoff-plan.md).
 
