@@ -92,6 +92,7 @@ godot-test:
     godot --headless --path godot --script res://test/game_server_config_test.gd --log-file /tmp/evanopolis-godot-config-test.log
     godot --headless --path godot --script res://test/pawn_cluster_layout_test.gd --log-file /tmp/evanopolis-godot-pawn-layout-test.log
     godot --headless --path godot --script res://test/jackpot_presenter_test.gd --log-file /tmp/evanopolis-godot-jackpot-presenter-test.log
+    godot --headless --path godot --script res://test/final_results_presenter_test.gd --log-file /tmp/evanopolis-godot-final-results-presenter-test.log
     godot --headless --path godot --script res://test/card_panel_server_client_test.gd --log-file /tmp/evanopolis-godot-card-panel-test.log -- --no-auto-join
 
 # Launch local Godot clients into the same fresh match.
