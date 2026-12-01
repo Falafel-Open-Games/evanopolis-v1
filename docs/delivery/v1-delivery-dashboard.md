@@ -32,8 +32,8 @@ progress counting happen here.
 | V1-05 | Finite economy, liquidation, and bankruptcy | ✅ Complete | Exact micro-EVA accounting, finite-bank rewards, deterministic emergency liquidation, bank-funded buybacks, bankruptcy, timeout parity, UI summaries, and monetary conservation were implemented and validated through completed matches. |
 | V1-06 | Progressive jackpot | ✅ Complete | Funding, deterministic six-segment draw, approved roulette UI, payout, carry-over, reconnect behavior, and match-end settlement were implemented and validated in a completed three-player match. |
 | V1-07 | Development pacing and portfolio UX | ✅ Complete | Two pending orders, opponent-turn ordering, next-turn delivery, sole-developable-terrain exception, portfolio layering/copy, and full-match playability were merged in PR #36. |
-| V1-08 | Final ranking and prize settlement | ⬜ Next | Persist elimination order; produce full standings; allocate the remaining bank reserve `60/40` for two players or `50/30/20` for three or more; show identical final results to every client; restore them after reconnect; expose one idempotent paid settlement instruction. |
-| V1-09 | External referral, burn, and payout settlement | ⬜ Pending | Configure treasury/burn destinations; bind player awards to admitted wallets; persist exact transfer instructions; execute/retry each instruction at most once; retain auditable transaction results. |
+| V1-08 | Final ranking and prize settlement | 🟨 In progress | Operational reserve and locked final-prize funding are separated in authoritative state. Remaining: persist elimination order; produce full standings; combine the locked fund with the remaining reserve; allocate it `60/40` for two players or `50/30/20` for three or more; show identical final results to every client; restore them after reconnect; persist one immutable settlement record. |
+| V1-09 | Settlement evidence and query API | ⬜ Pending | Bind ranked awards to admitted wallets; persist the exact player, referral, and burn allocations with match audit evidence; expose authenticated read-only lookup by match id. Evanopolis does not sign, submit, retry, or confirm on-chain transfers. |
 | V1-10 | Active-match persistence and recovery | ⬜ Pending | Persist enough authoritative match state to recover paid matches after a game-server restart without duplicating deadlines, turns, cards, jackpot draws, liquidation, ranking, or settlement. Validate restart recovery during a live match. |
 | V1-11 | Final production acceptance | ⬜ Pending | Run one paid match on the final AWS build from room creation through settlement. Cover reconnect, timeout, cards, Jail, jackpot, liquidation, development, ranking, event history, sound, three languages, supported desktop browsers, smartphone width, and one mobile-wallet path. Record accepted cosmetic limitations. |
 | V1-12 | Frozen release package | ⬜ Pending | Produce a single pinned RC with matching game-server and Rooms API images, immutable `tabletop-auth`, web bundle, source revision, digests, checksums, environment contract, automated coverage, health checks, backup, upgrade, and rollback instructions. |
@@ -44,7 +44,7 @@ progress counting happen here.
 The remaining count is fixed at six milestones:
 
 1. `V1-08` — final ranking and prize settlement;
-2. `V1-09` — external financial settlement;
+2. `V1-09` — settlement evidence and query API;
 3. `V1-10` — active-match persistence and recovery;
 4. `V1-11` — final production acceptance;
 5. `V1-12` — frozen release package;
@@ -61,7 +61,7 @@ They progressively tracked:
 
 - jackpot, insolvency/liquidation, ranking/prizes, and economy signoff;
 - custom-ticket rounding and development pacing discovered during validation;
-- persistence, external settlement, final acceptance, release, and handoff.
+- persistence, settlement evidence/API, final acceptance, release, and handoff.
 
 The apparent lack of progress came from removing completed items while
 expanding the remaining delivery phases into new top-level list entries. This
@@ -73,5 +73,7 @@ automation belong to `V1-12`. They are not additional milestones.
 ## Next Action
 
 Implement `V1-08` from the approved
-[final ranking and prize settlement rule](../rules/v1-final-ranking-and-prize-settlement.md).
+[final ranking and prize settlement rule](../rules/v1-final-ranking-and-prize-settlement.md),
+using the approved
+[operational reserve and final prize fund boundary](../rules/v1-operational-reserve-and-final-prize-fund.md).
 

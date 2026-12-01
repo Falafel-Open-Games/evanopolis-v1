@@ -189,31 +189,30 @@ Amounts already defined as a percentage of a transaction or funded pool do not
 need a second scaling step. Examples include Importer commission and the
 approved referral/burn/jackpot/bank-reserve distribution.
 
-## Money Transferred to the Bank
+## Purchases From the Bank
 
-Every gameplay payment whose recipient is the bank is distributed once using
-the raw-rule percentages:
+Every terrain, special-property, and development purchase from the bank is
+distributed once using the raw-rule percentages:
 
 | Destination | Share | During the match |
 | --- | ---: | --- |
 | Referrals | 30% | Locked for the approved referral recipients |
 | Burn | 10% | Removed from playable circulation |
 | Jackpot | 10% | Added to the current jackpot balance and opens a new round if the balance was zero |
-| Bank reserve | 50% | Retained temporarily to fund bank obligations |
+| Final prize fund | 50% | Locked until final ranking settlement |
 
-This applies to every approved bank-directed gameplay transfer, including
-property and development purchases and negative card charges. Any future rule
-that sends money to the bank follows the same distribution unless it explicitly
-defines another recipient.
+This applies to property purchases and the bank-directed remainder of
+development purchases. Negative card charges are not purchases and transfer
+100% to the operational bank reserve.
 
 The distribution runs exactly once on the gross bank-directed amount. The
 amounts assigned to referrals, burn, jackpot, or bank reserve are destinations,
 not new bank transfers, and are not recursively split again.
 
-Referral, burn, and jackpot shares round down to integer micro-EVA. The bank
-reserve receives the complete indivisible remainder:
+Referral, burn, and jackpot shares round down to integer micro-EVA. The final
+prize fund receives the complete indivisible remainder:
 
-`bank reserve = gross - referral - burn - jackpot`
+`final prize fund = gross - referral - burn - jackpot`
 
 The four destinations therefore conserve the exact gross amount for presets
 and custom tickets without floating-point arithmetic.
@@ -223,7 +222,7 @@ For example, a `0.04 EVA` bank-directed payment is distributed as:
 - `0.012 EVA` referrals;
 - `0.004 EVA` burn;
 - `0.004 EVA` jackpot; and
-- `0.02 EVA` bank reserve.
+- `0.02 EVA` final prize fund.
 
 ### Importer commission ordering
 
@@ -237,31 +236,32 @@ remaining equipment payment reaches the bank:
 4. The equipment price remaining after all Importer commission is the
    bank-directed amount.
 5. Only that remainder is split into `30%` referrals, `10%` burn, `10%`
-   jackpot, and `50%` bank reserve.
+   jackpot, and `50%` final prize fund.
 
 Importer commission is therefore not funded by the bank and is not deducted
 from one of the four destination shares.
 
 ### Meaning of "the bank does not retain money"
 
-The `50%` bank share is a temporary match reserve, not permanent bank revenue.
-During play it funds positive card payouts, Start rewards, and any other
-approved bank obligations. At game end, the entire remaining bank reserve
-becomes the final-prize pool and is paid according to the approved final-ranking
-percentages.
+The `50%` purchase share is locked for final prizes and never becomes gameplay
+liquidity. A separate operational reserve funds positive card payouts, Start
+rewards, and emergency asset buybacks. Negative card charges replenish that
+operational reserve in full. At game end, its remaining balance is added to the
+locked fund and the combined amount is paid according to the approved
+final-ranking percentages.
 
 Therefore:
 
-`final-prize pool = bank reserve remaining at game end`
+`final-prize pool = locked purchase fund + operational reserve remaining at game end`
 
-The final prize is not a second ledger funded alongside the bank reserve. The
-same EVA serves as the finite operating reserve during the match and becomes
-the final prize only when gameplay ends. This preserves the raw specification's
-principle that the bank does not keep money after the match.
+The two ledgers are deliberately separate so spending gameplay liquidity can
+never consume funds already assigned to final prizes. Combining them only at
+game end preserves the raw specification's principle that the bank does not
+keep money after the match.
 
 Referral and burn allocations do not return to the bank reserve or final-prize
-pool. Referral settles to the configured client-controlled referral-program
-treasury and burn settles to the configured burn address under the approved
+pool. Evanopolis records their exact amounts; the external payout system owns
+their destination configuration and transfers under the approved
 [economy and scope signoff](v1-economy-admission-and-scope-signoff.md).
 
 ## Finite Bank and Reward Exhaustion
@@ -289,8 +289,8 @@ on all purchases, and players can cross Start repeatedly, so fixed rewards
 otherwise create an unbounded liability.
 
 The initial bank reserve is funded by the approved `10%` contribution from
-every admitted ticket. During play, every approved bank-directed transfer
-replenishes it with the `50%` bank-reserve share defined above.
+every admitted ticket. During play, successful negative-card charges replenish
+it in full. Purchases do not replenish operational liquidity.
 
 This finite-bank behavior is approved as part of the card-economy and
 bank-reserve rule.
@@ -360,10 +360,11 @@ preserve active matches created under a superseded economy.
   when necessary, and never make the reserve negative.
 - [x] A reward drawn with an empty bank resolves with a zero payout and clear
   player-facing feedback.
-- [x] Every bank-directed gameplay payment uses the approved deterministic
-  floor-and-remainder split, including custom tickets after Importer commission.
-- [ ] At game end, the complete remaining bank reserve becomes the final-prize
-  pool; the bank retains nothing.
+- [x] Every bank purchase uses the approved deterministic floor-and-remainder
+  split, including custom tickets after Importer commission.
+- [x] Negative-card charges replenish only the operational reserve.
+- [ ] At game end, the locked fund and complete remaining operational reserve
+  combine into the final-prize pool; the bank retains nothing.
 - [ ] A winning raffle transfers the complete jackpot balance to the winner's
   spendable balance without creating or destroying EVA.
 - [ ] Later eligible contributions reopen and fund a new jackpot round.

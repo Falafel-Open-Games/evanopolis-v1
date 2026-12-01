@@ -14,9 +14,9 @@ import type {
 } from "../multiplayer-core/types.js";
 import { buildEvanopolisBoardV1, EvanopolisBoardSize, spaceAt } from "./board-v1.js";
 import {
-  distributeBankPayment,
+  distributePurchasePayment,
   payRewardFromBank,
-  type BankPaymentDistribution
+  type PurchasePaymentDistribution
 } from "./bank-reserve.js";
 import {
   createInitialCardDecks,
@@ -139,6 +139,7 @@ export class EvanopolisRulesAdapter
       raw_eva_scale_micro,
       jackpot_balance_micro,
       bank_reserve_micro,
+      final_prize_fund_micro: 0,
       referral_balance_micro: 0,
       burned_eva_micro: 0,
       active_player_index: 0,
@@ -322,6 +323,7 @@ export class EvanopolisRulesAdapter
       raw_eva_scale_micro: state.raw_eva_scale_micro,
       initial_jackpot_balance_micro: state.jackpot_balance_micro,
       initial_bank_reserve_micro: state.bank_reserve_micro,
+      initial_final_prize_fund_micro: state.final_prize_fund_micro,
       spaces: buildEvanopolisBoardV1(state.raw_eva_scale_micro),
       card_decks: buildEvanopolisCardDecks(state.raw_eva_scale_micro)
     };
@@ -346,6 +348,7 @@ export class EvanopolisRulesAdapter
       ticket_micro: state.ticket_micro,
       jackpot_balance_micro: state.jackpot_balance_micro,
       bank_reserve_micro: state.bank_reserve_micro,
+      final_prize_fund_micro: state.final_prize_fund_micro,
       referral_balance_micro: state.referral_balance_micro,
       burned_eva_micro: state.burned_eva_micro,
       has_rolled_current_turn: state.has_rolled_current_turn,
@@ -592,14 +595,14 @@ export class EvanopolisRulesAdapter
       space_id: space.space_id,
       owner_player_id: active_player.player_id
     };
-    const distribution = distributeBankPayment(price_micro);
+    const distribution = distributePurchasePayment(price_micro);
 
     return {
       accepted: true,
       state: {
         ...state,
         players: debitPlayer(state.players, active_player.player_id, price_micro),
-        ...balancesAfterBankPayment(state, distribution),
+        ...balancesAfterPurchasePayment(state, distribution),
         terrain_ownership: [...state.terrain_ownership, ownership]
       },
       events: [
@@ -610,7 +613,7 @@ export class EvanopolisRulesAdapter
           price_eva,
           price_micro
         },
-        bankPaymentDistributedEvent(state, distribution, "terrain_purchase", active_player.player_id, space.space_id)
+        purchasePaymentDistributedEvent(state, distribution, "terrain_purchase", active_player.player_id, space.space_id)
       ]
     };
   }
@@ -679,14 +682,14 @@ export class EvanopolisRulesAdapter
       space_id: space.space_id,
       owner_player_id: active_player.player_id
     };
-    const distribution = distributeBankPayment(price_micro);
+    const distribution = distributePurchasePayment(price_micro);
 
     return {
       accepted: true,
       state: {
         ...state,
         players: debitPlayer(state.players, active_player.player_id, price_micro),
-        ...balancesAfterBankPayment(state, distribution),
+        ...balancesAfterPurchasePayment(state, distribution),
         special_property_ownership: [...state.special_property_ownership, ownership]
       },
       events: [
@@ -698,7 +701,7 @@ export class EvanopolisRulesAdapter
           price_eva,
           price_micro
         },
-        bankPaymentDistributedEvent(state, distribution, "special_property_purchase", active_player.player_id, space.space_id)
+        purchasePaymentDistributedEvent(state, distribution, "special_property_purchase", active_player.player_id, space.space_id)
       ]
     };
   }
@@ -887,7 +890,7 @@ export class EvanopolisRulesAdapter
       0
     );
     const bank_payment_micro = order.price_micro - commission_total_micro;
-    const distribution = distributeBankPayment(bank_payment_micro);
+    const distribution = distributePurchasePayment(bank_payment_micro);
 
     return {
       accepted: true,
@@ -897,7 +900,7 @@ export class EvanopolisRulesAdapter
           debitPlayer(state.players, player.player_id, order.price_micro),
           commissions
         ),
-        ...balancesAfterBankPayment(state, distribution),
+        ...balancesAfterPurchasePayment(state, distribution),
         development_orders: [...state.development_orders, order],
         next_development_order_index: state.next_development_order_index + 1
       },
@@ -922,7 +925,7 @@ export class EvanopolisRulesAdapter
           amount_micro: commission.amount_micro,
           commission_rate: commission.rate
         })),
-        bankPaymentDistributedEvent(state, distribution, "development_order", player.player_id, order.order_id)
+        purchasePaymentDistributedEvent(state, distribution, "development_order", player.player_id, order.order_id)
       ]
     };
   }
@@ -1050,9 +1053,8 @@ export class EvanopolisRulesAdapter
       ? active_players[0]?.player_id ?? ""
       : "";
     const jackpot_settlement = settleJackpotAtGameEnd(
-      delivered_players,
       state.jackpot_balance_micro,
-      winner_player_id
+      state.final_prize_fund_micro
     );
     const events: MatchEvent[] = [
       {
@@ -1088,8 +1090,9 @@ export class EvanopolisRulesAdapter
         ...state,
         active_player_index: next_player_index,
         has_rolled_current_turn: false,
-        players: jackpot_settlement.players,
+        players: delivered_players,
         jackpot_balance_micro: jackpot_settlement.jackpot_balance_micro,
+        final_prize_fund_micro: jackpot_settlement.final_prize_fund_micro,
         terrain_ownership,
         special_property_ownership,
         terrain_developments: delivery.terrain_developments,
@@ -1168,9 +1171,8 @@ export class EvanopolisRulesAdapter
       ? active_players[0]?.player_id ?? ""
       : "";
     const jackpot_settlement = settleJackpotAtGameEnd(
-      delivered_players,
       state.jackpot_balance_micro,
-      winner_player_id
+      state.final_prize_fund_micro
     );
     const events: MatchEvent[] = [
       {
@@ -1206,8 +1208,9 @@ export class EvanopolisRulesAdapter
         ...state,
         active_player_index: next_player_index,
         has_rolled_current_turn: false,
-        players: jackpot_settlement.players,
+        players: delivered_players,
         jackpot_balance_micro: jackpot_settlement.jackpot_balance_micro,
+        final_prize_fund_micro: jackpot_settlement.final_prize_fund_micro,
         bank_reserve_micro: state.bank_reserve_micro + returned_balance_micro,
         terrain_ownership: cleared_assets.terrain_ownership,
         special_property_ownership: cleared_assets.special_property_ownership,
@@ -1301,14 +1304,12 @@ export class EvanopolisRulesAdapter
       : pending_card;
     const players = applyCardEffect(state.players, resolved_card);
     const bank_payment_micro = nominal_amount_micro < 0 ? Math.abs(actual_amount_micro) : 0;
-    const distribution = bank_payment_micro > 0 ? distributeBankPayment(bank_payment_micro) : null;
     return {
       accepted: true,
       state: {
         ...state,
         players,
-        bank_reserve_micro: reward_payout.bank_reserve_micro,
-        ...(distribution === null ? {} : balancesAfterBankPayment(state, distribution)),
+        bank_reserve_micro: reward_payout.bank_reserve_micro + bank_payment_micro,
         pending_card_resolution: null
       },
       events: [
@@ -1328,15 +1329,16 @@ export class EvanopolisRulesAdapter
             }
             : {})
         },
-        ...(distribution === null
+        ...(bank_payment_micro === 0
           ? []
-          : [bankPaymentDistributedEvent(
-            state,
-            distribution,
-            "negative_card",
-            active_player.player_id,
-            pending_card.card_id
-          )])
+          : [{
+            type: "bank_reserve_replenished",
+            source_type: "negative_card",
+            source_player_id: active_player.player_id,
+            source_id: pending_card.card_id,
+            amount_micro: bank_payment_micro,
+            bank_reserve_micro: state.bank_reserve_micro + bank_payment_micro
+          }])
       ]
     };
   }
@@ -1442,35 +1444,31 @@ function commitRandomSeed(random_seed: string): string {
 }
 
 function settleJackpotAtGameEnd(
-  players: readonly EvanopolisPlayerState[],
   jackpot_balance_micro: number,
-  winner_player_id: string
+  final_prize_fund_micro: number
 ): {
-  players: readonly EvanopolisPlayerState[];
   jackpot_balance_micro: number;
+  final_prize_fund_micro: number;
   events: MatchEvent[];
 } {
-  if (winner_player_id === "" || jackpot_balance_micro === 0) {
+  if (jackpot_balance_micro === 0) {
     return {
-      players,
       jackpot_balance_micro,
+      final_prize_fund_micro,
       events: []
     };
   }
-  const winner = players.find((player) => player.player_id === winner_player_id);
-  if (winner === undefined || winner.status !== "active") {
-    throw new Error(`Invalid jackpot settlement winner: ${winner_player_id}`);
-  }
+  const combined_final_prize_fund_micro = final_prize_fund_micro + jackpot_balance_micro;
   return {
-    players: creditPlayer(players, winner_player_id, jackpot_balance_micro),
     jackpot_balance_micro: 0,
+    final_prize_fund_micro: combined_final_prize_fund_micro,
     events: [
       {
-        type: "jackpot_settled",
-        winner_player_id,
+        type: "jackpot_transferred_to_final_prize_fund",
         amount_micro: jackpot_balance_micro,
         amount_eva: Number(formatEvaMicro(jackpot_balance_micro)),
         jackpot_balance_after_micro: 0,
+        final_prize_fund_after_micro: combined_final_prize_fund_micro,
         reason: "match_ended"
       }
     ]
@@ -1500,31 +1498,31 @@ function withLiquidationSummaryLast(events: readonly MatchEvent[]): MatchEvent[]
   return [...preceding_events, ...summary_events];
 }
 
-function balancesAfterBankPayment(
+function balancesAfterPurchasePayment(
   state: EvanopolisMatchState,
-  distribution: BankPaymentDistribution
+  distribution: PurchasePaymentDistribution
 ): Pick<
   EvanopolisMatchState,
-  "referral_balance_micro" | "burned_eva_micro" | "jackpot_balance_micro" | "bank_reserve_micro"
+  "referral_balance_micro" | "burned_eva_micro" | "jackpot_balance_micro" | "final_prize_fund_micro"
 > {
   return {
     referral_balance_micro: state.referral_balance_micro + distribution.referral_amount_micro,
     burned_eva_micro: state.burned_eva_micro + distribution.burn_amount_micro,
     jackpot_balance_micro: state.jackpot_balance_micro + distribution.jackpot_amount_micro,
-    bank_reserve_micro: state.bank_reserve_micro + distribution.bank_reserve_amount_micro
+    final_prize_fund_micro: state.final_prize_fund_micro + distribution.final_prize_fund_amount_micro
   };
 }
 
-function bankPaymentDistributedEvent(
+function purchasePaymentDistributedEvent(
   state: EvanopolisMatchState,
-  distribution: BankPaymentDistribution,
+  distribution: PurchasePaymentDistribution,
   source_type: string,
   source_player_id: string,
   source_id: string
 ): MatchEvent {
-  const balances = balancesAfterBankPayment(state, distribution);
+  const balances = balancesAfterPurchasePayment(state, distribution);
   return {
-    type: "bank_payment_distributed",
+    type: "purchase_payment_distributed",
     source_type,
     source_player_id,
     source_id,

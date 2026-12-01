@@ -67,22 +67,22 @@ function command(overrides: Partial<CommandEnvelope>): CommandEnvelope {
   };
 }
 
-function expectedBankDistribution(
+function expectedPurchaseDistribution(
   gross_amount_micro: number,
   source_type: string,
   source_id: string,
   initial_jackpot_micro = 0,
-  initial_bank_reserve_micro = 0
+  initial_final_prize_fund_micro = 0
 ) {
   const referral_amount_micro = Math.floor(gross_amount_micro * 3 / 10);
   const burn_amount_micro = Math.floor(gross_amount_micro / 10);
   const jackpot_amount_micro = Math.floor(gross_amount_micro / 10);
-  const bank_reserve_amount_micro = gross_amount_micro
+  const final_prize_fund_amount_micro = gross_amount_micro
     - referral_amount_micro
     - burn_amount_micro
     - jackpot_amount_micro;
   return {
-    type: "bank_payment_distributed",
+    type: "purchase_payment_distributed",
     source_type,
     source_player_id: "player_1",
     source_id,
@@ -90,17 +90,18 @@ function expectedBankDistribution(
     referral_amount_micro,
     burn_amount_micro,
     jackpot_amount_micro,
-    bank_reserve_amount_micro,
+    final_prize_fund_amount_micro,
     referral_balance_micro: referral_amount_micro,
     burned_eva_micro: burn_amount_micro,
     jackpot_balance_micro: initial_jackpot_micro + jackpot_amount_micro,
-    bank_reserve_micro: initial_bank_reserve_micro + bank_reserve_amount_micro
+    final_prize_fund_micro: initial_final_prize_fund_micro + final_prize_fund_amount_micro
   };
 }
 
 function monetaryTotal(state: EvanopolisMatchState): number {
   return state.players.reduce((total, player) => total + player.eva_balance_micro, 0)
     + state.bank_reserve_micro
+    + state.final_prize_fund_micro
     + state.jackpot_balance_micro
     + state.referral_balance_micro
     + state.burned_eva_micro;
@@ -231,7 +232,8 @@ test("passing salida credits 2 EVA and records a jackpot free roll award", () =>
   const rules = new EvanopolisRulesAdapter();
   const state: EvanopolisMatchState = {
     ...stateReadyToRollAt(34, seedForRolls([[1, 2]])),
-    bank_reserve_micro: 10_000_000
+    bank_reserve_micro: 10_000_000,
+    final_prize_fund_micro: 0,
   };
   const context: MatchContext = activeContext(3);
 
@@ -272,7 +274,8 @@ test("landing exactly on salida credits 3 EVA total", () => {
   const rules = new EvanopolisRulesAdapter();
   const state: EvanopolisMatchState = {
     ...stateReadyToRollAt(31, seedForRolls([[2, 3]])),
-    bank_reserve_micro: 10_000_000
+    bank_reserve_micro: 10_000_000,
+    final_prize_fund_micro: 0,
   };
   const context: MatchContext = activeContext(3);
 
@@ -338,6 +341,7 @@ test("paid Start reward drains the remaining bank reserve as a partial payout", 
     ...initial_state,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 7_000,
+    final_prize_fund_micro: 0,
     players: initial_state.players.map((player, index) => index === 0
       ? { ...player, position: 34 }
       : player)
@@ -379,6 +383,7 @@ test("paid Start reward pays zero when the bank reserve is empty", () => {
     ...initial_state,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     players: initial_state.players.map((player, index) => index === 0
@@ -606,13 +611,14 @@ test("landing on destiny waits for acknowledgement before applying card effect",
     {
       match_id: "demo",
       revision: 5,
-      event: expectedBankDistribution(
-        Math.abs(pending_card.effect.amount_micro),
-        "negative_card",
-        pending_card.card_id,
-        18_750_000,
-        18_750_000
-      )
+      event: {
+        type: "bank_reserve_replenished",
+        source_type: "negative_card",
+        source_player_id: "player_1",
+        source_id: pending_card.card_id,
+        amount_micro: Math.abs(pending_card.effect.amount_micro),
+        bank_reserve_micro: 20_750_000
+      }
     }
   ]);
 });
@@ -631,6 +637,7 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 250_000,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -712,8 +719,9 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
   }
   assert.equal(game_over_result.state.players[0]?.status, "game_over");
   assert.equal(game_over_result.state.players[0]?.eva_balance, 0);
-  assert.equal(game_over_result.state.players[1]?.eva_balance, 50.25);
+  assert.equal(game_over_result.state.players[1]?.eva_balance, 50);
   assert.equal(game_over_result.state.jackpot_balance_micro, 0);
+  assert.equal(game_over_result.state.final_prize_fund_micro, 250_000);
   assert.equal(game_over_result.state.pending_card_resolution, null);
   assert.deepEqual(game_over_result.state.terrain_ownership, []);
   assert.equal(game_over_result.state.bank_reserve_micro, 1_000_000);
@@ -735,11 +743,11 @@ test("bank-creditor insolvency returns all assets and remaining EVA", () => {
       next_player_id: "player_2"
     },
     {
-      type: "jackpot_settled",
-      winner_player_id: "player_2",
+      type: "jackpot_transferred_to_final_prize_fund",
       amount_micro: 250_000,
       amount_eva: 0.25,
       jackpot_balance_after_micro: 0,
+      final_prize_fund_after_micro: 250_000,
       reason: "match_ended"
     },
     {
@@ -762,6 +770,7 @@ test("paid positive card reward drains the remaining bank reserve as a partial p
     ...initial_state,
     has_rolled_current_turn: true,
     bank_reserve_micro: 5_000,
+    final_prize_fund_micro: 0,
     pending_card_resolution: {
       deck_id: "luck",
       card_id: "luck_unexpected_client",
@@ -814,6 +823,7 @@ test("paid positive card reward pays zero when the bank reserve is empty", () =>
     ...initial_state,
     has_rolled_current_turn: true,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     pending_card_resolution: {
@@ -919,11 +929,10 @@ test("active player can purchase an unowned terrain after rolling onto it", () =
     {
       match_id: "demo",
       revision: 5,
-      event: expectedBankDistribution(
+      event: expectedPurchaseDistribution(
         2_000_000,
         "terrain_purchase",
         "terrain_asuncion_1",
-        18_750_000,
         18_750_000
       )
     }
@@ -964,7 +973,7 @@ test("paid room purchases use scaled micro-EVA prices", () => {
     {
       match_id: "demo",
       revision: 5,
-      event: expectedBankDistribution(16_000, "terrain_purchase", "terrain_asuncion_1", 150_000, 150_000)
+    event: expectedPurchaseDistribution(16_000, "terrain_purchase", "terrain_asuncion_1", 150_000)
     }
   ]);
 });
@@ -983,6 +992,7 @@ test("active player cannot purchase terrain without enough EVA", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -1113,11 +1123,10 @@ test("active player can purchase an unowned special property after rolling onto 
     {
       match_id: "demo",
       revision: 5,
-      event: expectedBankDistribution(
+      event: expectedPurchaseDistribution(
         5_000_000,
         "special_property_purchase",
         "special_importer_1",
-        18_750_000,
         18_750_000
       )
     }
@@ -1138,6 +1147,7 @@ test("active player cannot purchase special property without enough EVA", () => 
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -1396,6 +1406,7 @@ test("active player cannot pay rent without enough EVA", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -1472,6 +1483,7 @@ test("player-creditor insolvency transfers remaining assets without partial paym
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -1604,6 +1616,7 @@ test("emergency liquidation pays rent and matches turn-timeout resolution", () =
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 800_000,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -1685,7 +1698,7 @@ test("emergency liquidation pays rent and matches turn-timeout resolution", () =
   }
 });
 
-test("emergency liquidation pays a negative card through the bank distribution", () => {
+test("emergency liquidation pays a negative card back into the operational reserve", () => {
   const rules = new EvanopolisRulesAdapter();
   const state: EvanopolisMatchState = {
     match_id: "demo",
@@ -1699,6 +1712,7 @@ test("emergency liquidation pays a negative card through the bank distribution",
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 1_800_000,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -1758,10 +1772,11 @@ test("emergency liquidation pays a negative card through the bank distribution",
   assert.equal(result.state.players[0]?.status, "active");
   assert.equal(result.state.players[0]?.eva_balance_micro, 0);
   assert.deepEqual(result.state.special_property_ownership, []);
-  assert.equal(result.state.referral_balance_micro, 600_000);
-  assert.equal(result.state.burned_eva_micro, 200_000);
-  assert.equal(result.state.jackpot_balance_micro, 200_000);
-  assert.equal(result.state.bank_reserve_micro, 1_000_000);
+  assert.equal(result.state.referral_balance_micro, 0);
+  assert.equal(result.state.burned_eva_micro, 0);
+  assert.equal(result.state.jackpot_balance_micro, 0);
+  assert.equal(result.state.final_prize_fund_micro, 0);
+  assert.equal(result.state.bank_reserve_micro, 2_000_000);
   assert.equal(result.state.pending_card_resolution, null);
   assert.equal(monetaryTotal(result.state), monetaryTotal(state));
   assert.equal(result.events?.at(-1)?.type, "emergency_liquidation_completed");
@@ -1781,6 +1796,7 @@ test("owner landing on their own terrain does not create pending rent", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -1874,6 +1890,7 @@ test("player can order owned terrain development and pays importer commission", 
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -1968,7 +1985,7 @@ test("player can order owned terrain development and pays importer commission", 
       amount_micro: 200_000,
       commission_rate: 0.1
     },
-    expectedBankDistribution(1_800_000, "development_order", "order_1")
+    expectedPurchaseDistribution(1_800_000, "development_order", "order_1")
   ]);
 });
 
@@ -1987,6 +2004,7 @@ test("custom-ticket development preserves the remainder after importer commissio
     raw_eva_scale_micro: 160,
     jackpot_balance_micro: 2_000,
     bank_reserve_micro: 2_000,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -2050,10 +2068,11 @@ test("custom-ticket development preserves the remainder after importer commissio
   assert.equal(order_result.state.referral_balance_micro, 86);
   assert.equal(order_result.state.burned_eva_micro, 28);
   assert.equal(order_result.state.jackpot_balance_micro, 2_028);
-  assert.equal(order_result.state.bank_reserve_micro, 2_146);
+  assert.equal(order_result.state.bank_reserve_micro, 2_000);
+  assert.equal(order_result.state.final_prize_fund_micro, 146);
   assert.deepEqual(
     order_result.events?.[2],
-    expectedBankDistribution(288, "development_order", "order_1", 2_000, 2_000)
+    expectedPurchaseDistribution(288, "development_order", "order_1", 2_000)
   );
 });
 
@@ -2072,6 +2091,7 @@ test("player can still order owned terrain development without importer ownershi
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -2138,7 +2158,7 @@ test("player can still order owned terrain development without importer ownershi
       price_micro: 2_000_000,
       target_level: 1
     },
-    expectedBankDistribution(2_000_000, "development_order", "order_1")
+    expectedPurchaseDistribution(2_000_000, "development_order", "order_1")
   ]);
 });
 
@@ -2157,6 +2177,7 @@ test("owning both importers raises development commission to 20 percent", () => 
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -2232,9 +2253,10 @@ test("owning both importers raises development commission to 20 percent", () => 
   });
   assert.deepEqual(
     order_result.events?.[2],
-    expectedBankDistribution(1_600_000, "development_order", "order_1")
+    expectedPurchaseDistribution(1_600_000, "development_order", "order_1")
   );
-  assert.equal(order_result.state.bank_reserve_micro, 800_000);
+  assert.equal(order_result.state.bank_reserve_micro, 0);
+  assert.equal(order_result.state.final_prize_fund_micro, 800_000);
   assert.equal(order_result.state.jackpot_balance_micro, 160_000);
 });
 
@@ -2395,6 +2417,7 @@ test("paid development orders are delivered automatically when the owner turn st
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 2,
@@ -2538,6 +2561,7 @@ test("delivered terrain development increases future rent", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -2615,6 +2639,7 @@ test("special property rent bonuses increase future rent", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -2709,6 +2734,7 @@ test("owning all city terrain at level 5 doubles rent", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -2816,6 +2842,7 @@ test("special rent bonuses stack with full city level 5 monopoly", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 1,
@@ -2955,6 +2982,7 @@ function stateReadyToRollAt(position: number, random_seed: string): EvanopolisMa
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,
@@ -3093,7 +3121,7 @@ test("turn timeout resolves an affordable card before advancing", () => {
   assert.deepEqual(result.events?.map((event) => event.type).slice(0, 3), [
     "turn_timed_out",
     "card_resolved",
-    "bank_payment_distributed"
+    "bank_reserve_replenished"
   ]);
   assert.equal(result.events?.some((event) => event.type === "turn_ended"), true);
 });
@@ -3191,6 +3219,7 @@ test("ending a turn skips players who are game over", () => {
     raw_eva_scale_micro: 1_000_000,
     jackpot_balance_micro: 0,
     bank_reserve_micro: 0,
+    final_prize_fund_micro: 0,
     referral_balance_micro: 0,
     burned_eva_micro: 0,
     active_player_index: 0,

@@ -84,7 +84,7 @@ test("crossing Start draws once and awards the complete jackpot on the player co
   ]);
 });
 
-test("game end transfers the complete remaining jackpot to the sole winner exactly once", () => {
+test("game end transfers the complete remaining jackpot to the final prize fund exactly once", () => {
   const rules = new EvanopolisRulesAdapter();
   const initial_state = rules.createInitialState("final-jackpot", 2, {
     random_seed: "final-jackpot-seed",
@@ -93,6 +93,7 @@ test("game end transfers the complete remaining jackpot to the sole winner exact
   });
   const jackpot_balance_micro = initial_state.jackpot_balance_micro;
   const winner_balance_before_micro = initial_state.players[1]?.eva_balance_micro ?? 0;
+  const final_prize_fund_before_micro = initial_state.final_prize_fund_micro;
   assert.ok(jackpot_balance_micro > 0);
   const state = {
     ...initial_state,
@@ -140,20 +141,27 @@ test("game end transfers the complete remaining jackpot to the sole winner exact
   assert.equal(result.state.jackpot_balance_micro, 0);
   assert.equal(
     result.state.players[1]?.eva_balance_micro,
-    winner_balance_before_micro + jackpot_balance_micro
+    winner_balance_before_micro
   );
-  assert.deepEqual((result.events ?? []).filter((event) => event.type === "jackpot_settled"), [
+  assert.equal(
+    result.state.final_prize_fund_micro,
+    final_prize_fund_before_micro + jackpot_balance_micro
+  );
+  assert.deepEqual(
+    (result.events ?? []).filter((event) => event.type === "jackpot_transferred_to_final_prize_fund"),
+    [
     {
-      type: "jackpot_settled",
-      winner_player_id: "player_2",
+      type: "jackpot_transferred_to_final_prize_fund",
       amount_micro: jackpot_balance_micro,
       amount_eva: jackpot_balance_micro / 1_000_000,
       jackpot_balance_after_micro: 0,
+      final_prize_fund_after_micro: final_prize_fund_before_micro + jackpot_balance_micro,
       reason: "match_ended"
     }
-  ]);
+    ]
+  );
   assert.deepEqual((result.events ?? []).slice(-2).map((event) => event.type), [
-    "jackpot_settled",
+    "jackpot_transferred_to_final_prize_fund",
     "game_ended"
   ]);
 });

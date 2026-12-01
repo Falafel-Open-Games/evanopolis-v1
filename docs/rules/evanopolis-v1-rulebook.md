@@ -44,9 +44,10 @@ micro-EVA and produces one durable, idempotent settlement.
   commissions.
 - **Luck and Destiny:** separate rotating decks of positive and negative
   economic events.
-- **Bank:** the game economy that sells properties and equipment and settles
-  card rewards or charges.
-- **Final prize pool:** the complete bank reserve remaining at game end, shared
+- **Operational bank reserve:** finite match liquidity used for card rewards,
+  Start rewards, and bank-funded emergency asset buybacks.
+- **Final prize pool:** a locked ledger funded by 50% of bank purchases during
+  play, plus the operational reserve remaining at game end. It is shared
   `50% / 30% / 20%` by the Top 3 or `60% / 40%` in a two-player match.
 - **Jackpot:** a progressive match-funded pool with one automatic `1/6` draw
   when a player passes or lands on Start.
@@ -266,7 +267,7 @@ owner's holdings rather than tied to the special property's board location.
 Equipment commission is credited when a development order is paid.
 Importer commission is a player-to-player payment deducted before the remaining
 development price enters the bank distribution. The referral share settles to
-the configured client-controlled referral-program treasury.
+the referral allocation in the immutable match settlement record.
 
 ## 10. Luck and Destiny Cards
 
@@ -336,34 +337,38 @@ The approved [V1 jackpot rule](jackpot-v1-decision.md) uses a six-segment
 roulette with one winning segment. A win transfers the complete current jackpot
 to the active player's spendable balance; a loss preserves it. Later
 contributions reopen the pool after a win, and an unawarded balance at game end
-transfers to the winner separately from the final prize fund.
+is added to the final prize fund.
 
 The playable build records the earned draw but does not yet resolve, present,
 or pay the approved jackpot.
 
-## 13. Purchases and Bank Distribution
+## 13. Purchases, Cards, and Bank Ledgers
 
-The playable build distributes each successful bank-directed gameplay payment
-as follows:
+The playable build distributes each purchase from the bank as follows:
 
 - 10% to the jackpot.
 - 30% to referrals.
 - 10% to burn.
-- 50% to the finite bank reserve.
+- 50% to the locked final prize fund.
 
-Terrain and special-property purchases use the split. Successful negative-card
-payments also use it. Development pays any Importer commission first, and only
-the remainder uses the split. Rent is a direct player-to-player transfer and
-does not use it.
+Terrain and special-property purchases use the split. Development pays any
+Importer commission first, and only the remainder uses the split. Negative
+cards are charges rather than purchases and therefore do not use it: 100% of a
+successful negative-card payment enters the operational bank reserve. Rent is
+a direct player-to-player transfer and does not use either rule.
 
 Each referral, burn, and jackpot share is rounded down to integer micro-EVA; the
-bank reserve receives the indivisible remainder so the complete payment is
-conserved. The referral ledger settles to one configured client-controlled
-referral-program treasury and the burn ledger settles to one configured burn
-address. Both remain outside playable balances and settle idempotently after
-the match. The bank reserve funds positive cards and Start rewards and becomes
-the final-prize pool at game end. See the approved
+final prize fund receives the indivisible remainder so the complete payment is
+conserved. The settlement record identifies the exact referral and burn
+allocations; the external payout system chooses their configured destinations
+and performs the transfers. Both remain outside playable balances. The final
+prize fund is locked and cannot fund gameplay. The
+operational reserve funds positive cards, Start rewards, and emergency asset
+buybacks; its complete remainder joins the final prize fund at game end. See the approved
 [economy and scope signoff](v1-economy-admission-and-scope-signoff.md).
+The exact separation between gameplay liquidity and locked prizes is defined by
+the approved
+[operational reserve and final prize fund rule](v1-operational-reserve-and-final-prize-fund.md).
 
 ## 14. Bankruptcy and Elimination
 
@@ -430,8 +435,8 @@ whether a mandatory rent or negative card causes game over.
 The match ends immediately when a bankruptcy leaves only one active player.
 That player finishes first and is declared the winner. No more gameplay actions
 are available. Before the final `game_ended` event, any unawarded jackpot
-balance is transferred in full to that winner and the jackpot ledger becomes
-zero.
+balance is transferred in full to the final prize fund and the jackpot ledger
+becomes zero.
 
 The ranking is assigned in reverse bankruptcy order. In a four-player match:
 
@@ -440,7 +445,8 @@ The ranking is assigned in reverse bankruptcy order. In a four-player match:
 3. The last eliminated player finishes second.
 4. The remaining active player finishes first.
 
-The complete remaining bank reserve becomes the final prize fund. Matches with
+The locked final prize fund and complete remaining operational reserve combine
+into the settlement fund. Matches with
 three or more players award `50% / 30% / 20%` to first, second, and third.
 Two-player matches award `60% / 40%`. First place receives any indivisible
 micro-EVA remainder, so the complete fund is always allocated and the bank

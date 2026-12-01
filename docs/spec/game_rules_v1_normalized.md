@@ -462,10 +462,14 @@ Example for an `8 EVA` purchase:
 
 Approved V1 decision:
 - Importer commission is paid before the remaining bank-directed amount is split
-- referral settles to one configured client-controlled referral-program treasury
-- burn settles to one configured burn address
-- referral, burn, and jackpot shares round down to integer micro-EVA; bank
-  reserve receives the remainder so the gross amount is conserved
+- the settlement record identifies exact referral and burn allocations; an
+  external system owns destination configuration and transfer execution
+- referral, burn, and jackpot shares round down to integer micro-EVA; the final
+  prize fund receives the remainder so the gross amount is conserved
+- only purchases use this split; negative cards replenish the operational bank
+  reserve in full
+- the final prize fund is locked during play, while the operational reserve
+  funds positive cards, Start rewards, and emergency asset buybacks
 
 ## 19. Rent Transfers
 
