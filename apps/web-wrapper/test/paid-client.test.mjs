@@ -160,6 +160,7 @@ test("missing paid launch returns the player to room entry", async () => {
   assert.equal(page.element("paid-reconnect-panel").hidden, false);
   assert.equal(page.element("paid-reconnect-button").hidden, true);
   assert.match(page.element("paid-reconnect-room-link").href, /room-entry\.html/);
+  assert.match(paidClientHtml, />Back to room details<\/a>/);
 });
 
 test("paid launch without its explicit expiry is rejected as incomplete", async () => {
