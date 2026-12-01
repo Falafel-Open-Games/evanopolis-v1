@@ -738,6 +738,108 @@ test("persisted match survives server restart and accepts the next command", asy
   }
 });
 
+test("server restart grants a fresh deadline without replaying the active turn", async () => {
+  const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
+  const match_id = "restart-expired-deadline";
+  const turn_timeout_ms = 400;
+  const first_server = createPersistentTestServer(persistence, turn_timeout_ms);
+  const first_clients: TestClient[] = [];
+  first_server.listen(0, "127.0.0.1");
+  await once(first_server, "listening");
+  let original_deadline = "";
+
+  try {
+    const address = first_server.address() as AddressInfo;
+    const url = `ws://127.0.0.1:${address.port}/match`;
+    for (const client_id of ["client-a", "client-b"]) {
+      const client = await openClient(url);
+      first_clients.push(client);
+      await waitForMessage(client.messages, "connection_ready", () => true);
+      client.socket.send(JSON.stringify({ type: "join_match", match_id, client_id, player_count: 2 }));
+    }
+    const active = await waitForMessage(
+      first_clients[0]!.messages,
+      "match_snapshot",
+      (message) => snapshotPhase(message) === "active" && snapshotRevision(message) === 2
+    );
+    original_deadline = String(snapshotField(active, "turn_deadline_at"));
+    assert.ok(Date.parse(original_deadline) > Date.now());
+
+    first_clients[0]!.socket.send(JSON.stringify({
+      type: "request_roll",
+      match_id,
+      client_id: "client-a",
+      player_id: "player_1",
+      seen_revision: 2,
+      payload: {}
+    }));
+    const rolled = await waitForMessage(
+      first_clients[1]!.messages,
+      "match_snapshot",
+      (message) => snapshotRevision(message) === 3
+    );
+    assert.equal(snapshotField(rolled, "turn_deadline_at"), original_deadline);
+  } finally {
+    for (const client of first_clients) {
+      client.socket.close();
+      await waitForClose(client);
+    }
+    first_server.close();
+    await once(first_server, "close");
+  }
+
+  const wait_for_expiry_ms = Math.max(0, Date.parse(original_deadline) - Date.now() + 20);
+  await new Promise((resolve) => setTimeout(resolve, wait_for_expiry_ms));
+
+  const second_server = createPersistentTestServer(persistence, turn_timeout_ms);
+  second_server.listen(0, "127.0.0.1");
+  await once(second_server, "listening");
+  let reconnected: TestClient | undefined;
+  try {
+    const address = second_server.address() as AddressInfo;
+    reconnected = await openClient(`ws://127.0.0.1:${address.port}/match`);
+    await waitForMessage(reconnected.messages, "connection_ready", () => true);
+    reconnected.socket.send(JSON.stringify({
+      type: "join_match",
+      match_id,
+      client_id: "client-b",
+      player_count: 2
+    }));
+    await waitForMessage(reconnected.messages, "join_accepted", () => true);
+    const restored = await waitForMessage(
+      reconnected.messages,
+      "match_snapshot",
+      (message) => snapshotRevision(message) === 3 && snapshotActivePlayer(message) === "player_1"
+    );
+    const restored_deadline = String(snapshotField(restored, "turn_deadline_at"));
+    assert.ok(Date.parse(restored_deadline) >= Date.now() + turn_timeout_ms - 100);
+    assert.notEqual(restored_deadline, original_deadline);
+    assert.equal(snapshotDiceTotal(restored) > 0, true);
+    assert.equal(persistence.matches.get(match_id)?.revision, 3);
+
+    const timeout_event = await waitForMessage(
+      reconnected.messages,
+      "match_event",
+      (message) => message.revision === 4 && matchEventType(message) === "turn_timed_out"
+    );
+    assert.equal(matchEventField(timeout_event, "player_id"), "player_1");
+    const advanced = await waitForMessage(
+      reconnected.messages,
+      "match_snapshot",
+      (message) => snapshotRevision(message) === 4 && snapshotActivePlayer(message) === "player_2"
+    );
+    assert.deepEqual(snapshotAvailableActions(advanced), ["request_roll"]);
+    assert.equal(persistence.matches.get(match_id)?.revision, 4);
+  } finally {
+    if (reconnected !== undefined && !reconnected.is_closed) {
+      reconnected.socket.close();
+      await waitForClose(reconnected);
+    }
+    second_server.close();
+    await once(second_server, "close");
+  }
+});
+
 test("persistence failure rejects and rolls back a gameplay command", async () => {
   const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
   const server = createPersistentTestServer(persistence);
@@ -2450,7 +2552,10 @@ async function openClient(url: string): Promise<TestClient> {
   return client;
 }
 
-function createPersistentTestServer(persistence: MatchPersistence<EvanopolisMatchState>) {
+function createPersistentTestServer(
+  persistence: MatchPersistence<EvanopolisMatchState>,
+  turn_timeout_ms?: number
+) {
   return createMatchWebSocketServer({
     service_name: "evanopolis-game-server",
     build_version: "test",
@@ -2461,6 +2566,7 @@ function createPersistentTestServer(persistence: MatchPersistence<EvanopolisMatc
       join_mode: "free_play"
     }),
     persistence,
+    ...(turn_timeout_ms === undefined ? {} : { turn_timeout_ms }),
     should_log_events: false
   });
 }

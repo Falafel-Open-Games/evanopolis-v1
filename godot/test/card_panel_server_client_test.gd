@@ -36,6 +36,7 @@ func _run() -> void:
 
     _test_snapshot_refresh_requests_current_revision(server_client)
     _test_visibility_return_forces_authoritative_resync(server_client)
+    _test_disconnect_hides_stale_turn_timer(server_client)
     _test_pending_card_shows_resolve_panel(server_client)
     _test_unaffordable_card_shows_game_over_panel(server_client)
     _test_resolved_card_shows_end_turn_panel(server_client)
@@ -228,6 +229,53 @@ func _test_visibility_return_forces_authoritative_resync(server_client: Node) ->
     )
     _assert_true(not server_client.get("is_synchronizing"), "current acknowledgement clears synchronization")
     server_client.set("game_server_client", original_client)
+
+
+func _test_disconnect_hides_stale_turn_timer(server_client: Node) -> void:
+    _apply_snapshot_for_player(
+        server_client,
+        "player_1",
+        "player_1",
+        ["request_roll"],
+        0.4,
+        null
+    )
+    var view_model: Variant = server_client.get("view_model")
+    view_model.snapshot["turn_deadline_at"] = Time.get_datetime_string_from_unix_time(
+        Time.get_unix_time_from_system() + 60.0
+    ) + "Z"
+    var status_bar: Variant = server_client.get("player_status_bar")
+    var timer_label: Label = status_bar.get_node("%TurnTimerLabel") as Label
+    var property_panel: Variant = server_client.get("property_decision_panel")
+    property_panel.visible = true
+
+    server_client.set("connection_state", "connected")
+    server_client.call("_refresh_turn_timer")
+    _assert_true(timer_label.visible, "connected snapshot displays its authoritative deadline")
+    _assert_true(
+        str(property_panel.get("turn_timer_text")) != "",
+        "connected property panel displays its authoritative deadline"
+    )
+
+    server_client.set("connection_state", "reconnecting")
+    server_client.call("_refresh_turn_timer")
+    server_client.call("_refresh_overlay")
+    _assert_true(not timer_label.visible, "disconnect hides the stale status-bar deadline")
+    _assert_equal(
+        property_panel.get("turn_timer_text"),
+        "",
+        "disconnect hides the stale property-panel deadline"
+    )
+    var connection_notice: PanelContainer = server_client.get("connection_notice_panel") as PanelContainer
+    var generic_overlay: PanelContainer = server_client.get("overlay_panel") as PanelContainer
+    _assert_true(connection_notice.visible, "reconnecting shows the compact connection notice")
+    _assert_equal(connection_notice.anchor_left, 0.5, "connection notice is centered horizontally")
+    _assert_equal(connection_notice.anchor_top, 1.0, "connection notice is anchored to the footer")
+    _assert_equal(connection_notice.offset_bottom, -28.0, "connection notice aligns with footer controls")
+    _assert_true(not generic_overlay.visible, "reconnecting does not show the large generic overlay")
+    property_panel.visible = false
+    server_client.set("connection_state", "connected")
+    server_client.call("_refresh_overlay")
 
 
 func _test_pending_card_shows_resolve_panel(server_client: Node) -> void:

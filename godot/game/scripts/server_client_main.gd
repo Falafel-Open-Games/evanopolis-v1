@@ -111,6 +111,8 @@ var status_label: Label
 var status_title_label: Label
 var overlay_panel: PanelContainer
 var overlay_margin: MarginContainer
+var connection_notice_panel: PanelContainer
+var connection_notice_label: Label
 var resume_connection_button: Button
 
 
@@ -313,11 +315,46 @@ func _create_overlay() -> void:
     resume_connection_button.pressed.connect(_on_resume_connection_pressed)
     layout.add_child(resume_connection_button)
 
+    _create_connection_notice()
+
     _create_player_status_bar()
     _create_portfolio_panel()
     _create_property_decision_panel()
     _create_card_resolution_panel()
     _create_toast_presenter()
+
+
+func _create_connection_notice() -> void:
+    connection_notice_panel = PanelContainer.new()
+    connection_notice_panel.name = "ConnectionNoticePanel"
+    connection_notice_panel.anchor_left = 0.5
+    connection_notice_panel.anchor_top = 1.0
+    connection_notice_panel.anchor_right = 0.5
+    connection_notice_panel.anchor_bottom = 1.0
+    connection_notice_panel.offset_left = -140.0
+    connection_notice_panel.offset_top = -58.0
+    connection_notice_panel.offset_right = 140.0
+    connection_notice_panel.offset_bottom = -28.0
+    connection_notice_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    connection_notice_panel.z_index = 20
+    connection_notice_panel.visible = false
+
+    var notice_style: StyleBoxFlat = StyleBoxFlat.new()
+    notice_style.bg_color = Color(0.055, 0.05, 0.045, 0.86)
+    notice_style.border_color = Color(0.95, 0.55, 0.08, 0.45)
+    notice_style.set_border_width_all(1)
+    notice_style.set_corner_radius_all(6)
+    connection_notice_panel.add_theme_stylebox_override("panel", notice_style)
+
+    connection_notice_label = Label.new()
+    connection_notice_label.name = "ConnectionNoticeLabel"
+    connection_notice_label.text = "Connection lost · Reconnecting…"
+    connection_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    connection_notice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    connection_notice_label.add_theme_color_override("font_color", Color(0.88, 0.83, 0.74, 1.0))
+    connection_notice_label.add_theme_font_size_override("font_size", 13)
+    connection_notice_panel.add_child(connection_notice_label)
+    server_overlay.add_child(connection_notice_panel)
 
 
 func _create_jackpot_presenter() -> void:
@@ -1452,12 +1489,14 @@ func _refresh_overlay() -> void:
         return
 
     var has_error: bool = view_model.last_error != ""
-    var has_connection_notice: bool = (
+    var has_transient_connection_notice: bool = (
         connection_state == "reconnecting"
-        or connection_state == "session_replaced"
+        or (connection_state == "connecting" and has_joined_once)
+    )
+    var has_blocking_connection_notice: bool = (
+        connection_state == "session_replaced"
         or connection_state == "session_expired"
         or connection_state == "match_unavailable"
-        or (connection_state == "connecting" and has_joined_once)
     )
     var is_terminal_notice: bool = connection_state == "match_unavailable"
     final_results_presenter.refresh()
@@ -1469,13 +1508,14 @@ func _refresh_overlay() -> void:
     _refresh_overlay_presentation(is_terminal_notice)
     overlay_panel.custom_minimum_size = (
         Vector2(520, 176) if is_terminal_notice else Vector2(360, 132)
-        if config.debug_overlay or has_error or has_connection_notice
+        if config.debug_overlay or has_error or has_blocking_connection_notice
         else Vector2.ZERO
     )
-    status_label.visible = config.debug_overlay or is_synchronizing or has_error or has_connection_notice
+    connection_notice_panel.visible = has_transient_connection_notice
+    status_label.visible = config.debug_overlay or is_synchronizing or has_error or has_blocking_connection_notice
     if config.debug_overlay:
         _refresh_debug_overlay_text()
-    elif has_connection_notice:
+    elif has_blocking_connection_notice:
         status_label.text = _connection_notice_text()
     elif has_error:
         status_label.text = "Server rejected request: %s" % view_model.last_error
@@ -1486,7 +1526,7 @@ func _refresh_overlay() -> void:
     var presentation_busy: bool = (
         presentation_queue.is_busy() or is_synchronizing or connection_state != "connected"
     )
-    overlay_panel.visible = config.debug_overlay or is_synchronizing or has_error or has_connection_notice
+    overlay_panel.visible = config.debug_overlay or is_synchronizing or has_error or has_blocking_connection_notice
     _refresh_card_resolution_panel(presentation_busy)
     _refresh_property_decision_panel(presentation_busy)
     _refresh_player_status_bar(presentation_busy)
@@ -1558,13 +1598,22 @@ func _connection_notice_text() -> String:
 
 
 func _refresh_turn_timer() -> void:
-    if player_status_bar == null or view_model == null or not view_model.has_snapshot():
+    if (
+        player_status_bar == null
+        or view_model == null
+        or not view_model.has_snapshot()
+        or connection_state != "connected"
+    ):
         if player_status_bar != null:
             player_status_bar.hide_turn_timer()
+        if property_decision_panel != null:
+            property_decision_panel.hide_turn_timer()
         return
     var seconds_remaining: int = view_model.get_turn_seconds_remaining()
     if seconds_remaining < 0 or view_model.phase != "active":
         player_status_bar.hide_turn_timer()
+        if property_decision_panel != null:
+            property_decision_panel.hide_turn_timer()
         return
     player_status_bar.set_turn_timer(seconds_remaining)
     if property_decision_panel != null and property_decision_panel.visible:
