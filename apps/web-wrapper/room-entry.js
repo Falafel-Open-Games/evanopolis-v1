@@ -321,7 +321,7 @@ function defaultRoomsApiUrl() {
     return window.location.origin;
   }
 
-  return "https://evanopolis-v1-rooms-api-staging.fly.dev";
+  return "";
 }
 
 function defaultAuthApiUrl() {
@@ -332,7 +332,7 @@ function defaultAuthApiUrl() {
     return "https://tabletop-demo-auth.falafel.com.br";
   }
 
-  return "https://tabletop-auth.fly.dev";
+  return "";
 }
 
 function isLocalBrowserHost() {
@@ -1362,7 +1362,7 @@ function defaultGameServerUrl() {
     return `wss://${LocalTunnelHostname}/match`;
   }
 
-  return "wss://evanopolis-v1-game-server-staging.fly.dev/match";
+  return "";
 }
 
 function generatedClientId() {
