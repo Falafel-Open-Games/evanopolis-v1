@@ -20,6 +20,9 @@ func connect_to_server(required_server_url: String) -> void:
 
     close()
     socket = WebSocketPeer.new()
+    # Allow snapshots queued while the browser tab is suspended.
+    socket.inbound_buffer_size = 4 << 20
+    socket.max_queued_packets = 4096
     server_url = required_server_url
     var error: Error = socket.connect_to_url(server_url)
     if error != OK:
