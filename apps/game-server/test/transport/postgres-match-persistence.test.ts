@@ -19,6 +19,10 @@ test("PostgreSQL persists the latest authoritative match revision", {
   const match_id = `postgres-persistence-${randomUUID()}`;
   const revision_one = persistedMatch(match_id, 1, "revision-one");
   const revision_two = persistedMatch(match_id, 2, "revision-two");
+  const waiting_id = `${match_id}-waiting`;
+  const finished_id = `${match_id}-finished`;
+  const old_format_id = `${match_id}-old-format`;
+  const fixture_ids = [match_id, waiting_id, finished_id, old_format_id];
 
   try {
     assert.equal(await persistence.load(match_id), undefined);
@@ -57,11 +61,20 @@ test("PostgreSQL persists the latest authoritative match revision", {
     );
     assert.deepEqual(await persistence.load(match_id), revision_two);
     assert.deepEqual(await persistence.loadJournal(match_id), [first_entry, second_entry]);
+
+    await persistence.save({ ...revision_one, match_id: waiting_id, phase: "waiting_for_players" });
+    await persistence.save({ ...revision_one, match_id: finished_id, phase: "finished" });
+    await cleanup_pool.query(
+      "INSERT INTO evanopolis_match_state (match_id, revision, payload) VALUES ($1, $2, $3::jsonb)",
+      [old_format_id, 1, JSON.stringify({ ...revision_one, match_id: old_format_id, format_version: 7 })]
+    );
+    const recoverable = (await persistence.loadActiveMatches()).filter((match) => fixture_ids.includes(match.match_id));
+    assert.deepEqual(recoverable, [revision_two]);
   } finally {
     await persistence.close();
     await cleanup_pool.query("DELETE FROM evanopolis_settlement_index WHERE match_id = $1", [match_id]);
     await cleanup_pool.query("DELETE FROM evanopolis_match_journal WHERE match_id = $1", [match_id]);
-    await cleanup_pool.query("DELETE FROM evanopolis_match_state WHERE match_id = $1", [match_id]);
+    await cleanup_pool.query("DELETE FROM evanopolis_match_state WHERE match_id = ANY($1)", [fixture_ids]);
     await cleanup_pool.end();
   }
 });

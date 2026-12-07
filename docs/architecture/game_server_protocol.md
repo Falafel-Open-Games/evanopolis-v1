@@ -324,9 +324,10 @@ snapshot as authoritative.
 
 Every active turn has one persisted, server-authoritative 90-second deadline in
 `turn_deadline_at`. It applies equally to connected and disconnected players.
-Commands, disconnects, and reconnects do not pause or restart it; only a change
-of active player creates a fresh deadline. A server restart therefore does not
-grant additional turn time.
+Commands, disconnects, and reconnects preserve the running deadline unless
+the turn changes. After a same-version server restart, the server restores
+active persisted matches at startup and grants the current player a full turn.
+The deadline starts even if every player is offline.
 
 At expiry the server emits `turn_timed_out`. If the active player has not rolled
 and is not serving a Jail sentence, the server performs a normal deterministic
