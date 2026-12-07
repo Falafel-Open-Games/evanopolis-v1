@@ -1886,7 +1886,7 @@ test("paid-room join requires auth api configuration after room hydration", asyn
   }
 });
 
-test("paid-room join enters the match after admission succeeds", async () => {
+test("disabled free play rejects a default join while paid admission still succeeds", async () => {
   let client: TestClient | undefined;
   const previous_rooms_api_url = process.env.EVANOPOLIS_ROOMS_API_URL;
   const previous_auth_api_url = process.env.EVANOPOLIS_AUTH_API_URL;
@@ -1936,11 +1936,22 @@ test("paid-room join enters the match after admission succeeds", async () => {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
 
+  const previous_free_play = process.env.EVANOPOLIS_ENABLE_FREE_PLAY;
+  process.env.EVANOPOLIS_ENABLE_FREE_PLAY = "0";
   try {
     const address = server.address() as AddressInfo;
     const url = `ws://127.0.0.1:${address.port}/match`;
     client = await openClient(url);
     await waitForMessage(client.messages, "connection_ready", () => true);
+
+    client.socket.send(JSON.stringify({
+      type: "join_match",
+      match_id: "free-demo",
+      client_id: "client-a"
+    }));
+    const rejected = await waitForMessage(client.messages, "command_rejected", () => true);
+    assert.equal(rejected.reason, "free_play_disabled");
+    assert.equal(persistence.matches.has("free-demo"), false);
 
     client.socket.send(
       JSON.stringify({
@@ -1995,6 +2006,11 @@ test("paid-room join enters the match after admission succeeds", async () => {
     client.socket.close();
   } finally {
     client?.socket.close();
+    if (previous_free_play === undefined) {
+      delete process.env.EVANOPOLIS_ENABLE_FREE_PLAY;
+    } else {
+      process.env.EVANOPOLIS_ENABLE_FREE_PLAY = previous_free_play;
+    }
     if (previous_rooms_api_url === undefined) {
       delete process.env.EVANOPOLIS_ROOMS_API_URL;
     } else {
