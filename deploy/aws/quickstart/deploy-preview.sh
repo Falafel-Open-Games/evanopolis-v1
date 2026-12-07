@@ -145,17 +145,7 @@ test -f "${stage_dir}/room-entry.html"
 test -f "${stage_dir}/free-entry.html"
 test -f "${stage_dir}/game/index.html"
 
-find "${stage_dir}" -type f \( -name '*.js' -o -name '*.html' \) -print0 | xargs -0 sed -i \
-    -e "s#https://evanopolis-v1-rooms-api-staging.fly.dev#https://${ROOMS_DOMAIN}#g" \
-    -e "s#https://tabletop-auth.fly.dev#https://${AUTH_DOMAIN}#g" \
-    -e "s#https://tabletop-demo-auth.falafel.com.br#https://${AUTH_DOMAIN}#g" \
-    -e "s#wss://evanopolis-v1-game-server-staging.fly.dev/match#wss://${GAME_DOMAIN}/match#g"
-
-if grep -R -E 'evanopolis-v1-(rooms-api|game-server)-staging\.fly\.dev|tabletop-(demo-)?auth\.(fly\.dev|falafel\.com\.br)' \
-    "${stage_dir}" --include='*.js' --include='*.html'; then
-    echo "A staging service URL remains in the prepared web bundle." >&2
-    exit 1
-fi
+bash ./write-web-config.sh "${stage_dir}"
 
 export ROOMS_IMAGE="${rooms_image}"
 export GAME_IMAGE="${game_image}"

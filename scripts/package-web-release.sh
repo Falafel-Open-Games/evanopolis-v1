@@ -25,6 +25,7 @@ fi
 required_files=(
     "index.html"
     "room-entry.html"
+    "runtime-config.js"
     "game/index.html"
     "game/index.js"
     "game/index.wasm"

@@ -85,9 +85,10 @@ const roomNoticeMobile = document.getElementById("room-notice-mobile");
 const roomCtaNote = document.getElementById("room-cta-note");
 const roomSupport = document.getElementById("room-support");
 
-const PaymentTokenAddress = "0x422d3188537b3226c9a3cd47647d363fc5e0d727";
-const PaymentHandlerAddress = "0x666711a0e1b300d3ba0e5d9579974ebaf28fecdb";
-const PaymentAdapterAddress = "0x6863896de06241853470205f2df5d6a76f491fe1";
+const paymentConfig = globalThis.EvanopolisConfig?.payment;
+const PaymentTokenAddress = paymentConfig?.tokenAddress;
+const PaymentHandlerAddress = paymentConfig?.handlerAddress;
+const PaymentAdapterAddress = paymentConfig?.adapterAddress;
 const PaymentRecoveryLookbackHours = 24;
 const PaymentVerificationRetryAttempts = 30;
 const PaymentVerificationRetryDelayMilliseconds = 2000;
@@ -206,7 +207,7 @@ class PaymentRequestError extends Error {
 
 roomsApiUrlInput.value = pageParams.get("rooms_api_url") || defaultRoomsApiUrl();
 authApiUrlInput.value = pageParams.get("auth_api_url") || defaultAuthApiUrl();
-expectedChainIdInput.value = pageParams.get("chain_id") || "421614";
+expectedChainIdInput.value = pageParams.get("chain_id") || String(paymentConfig?.chainId ?? (isLocalBrowserHost() ? "421614" : ""));
 displayNameInput.value = pageParams.get("display_name") || "";
 playerCountSelect.value = normalizedPlayerCount(pageParams.get("player_count"));
 entryFeeTierSelect.value = normalizedEntryFeeTier(pageParams.get("entry_fee_tier"));
@@ -314,6 +315,10 @@ if (configuredGameId !== "") {
 }
 
 function defaultRoomsApiUrl() {
+  const configuredUrl = globalThis.EvanopolisConfig?.roomsApiUrl;
+  if (configuredUrl) {
+    return configuredUrl;
+  }
   if (isLocalBrowserHost()) {
     return `http://${window.location.hostname || "127.0.0.1"}:3001`;
   }
@@ -325,6 +330,10 @@ function defaultRoomsApiUrl() {
 }
 
 function defaultAuthApiUrl() {
+  const configuredUrl = globalThis.EvanopolisConfig?.authApiUrl;
+  if (configuredUrl) {
+    return configuredUrl;
+  }
   if (isLocalBrowserHost()) {
     return `http://${window.location.hostname || "127.0.0.1"}:3000`;
   }
@@ -605,6 +614,7 @@ function renderEntryModeCopy() {
 }
 
 async function continueToPayment() {
+  assertPaymentContracts();
   if (paymentInFlight || primaryPaymentInFlight) {
     return;
   }
@@ -673,6 +683,7 @@ function switchToCreateMode() {
 }
 
 async function refreshPaymentReadiness() {
+  assertPaymentContracts();
   assertPaymentContext();
   showPaymentStatus(t("Checking EVA balance and allowance..."));
   const [balance, allowance] = await Promise.all([
@@ -698,6 +709,7 @@ async function refreshPaymentReadiness() {
 }
 
 async function approvePayment() {
+  assertPaymentContracts();
   assertPaymentContext();
   await refreshAdmissionStatus();
   assertPaymentContext();
@@ -726,6 +738,7 @@ async function approvePayment() {
 }
 
 async function payTicket() {
+  assertPaymentContracts();
   if (paymentInFlight) {
     return;
   }
@@ -801,6 +814,7 @@ async function readAllowance(ownerAddress) {
 async function callContract(transaction) {
   const provider = getEthereumProvider();
   await ensureExpectedChain(provider);
+  assertPaymentContracts();
   return provider.request({
     method: "eth_call",
     params: [transaction, "latest"],
@@ -810,6 +824,7 @@ async function callContract(transaction) {
 async function sendWalletTransaction(transaction) {
   const provider = getEthereumProvider();
   await ensureExpectedChain(provider);
+  assertPaymentContracts();
   const accounts = await provider.request({ method: "eth_requestAccounts" });
   const from = Array.isArray(accounts) ? accounts[0] : undefined;
   if (typeof from !== "string" || from.length === 0) {
@@ -860,6 +875,14 @@ function sleep(milliseconds) {
   return new Promise((resolve) => {
     window.setTimeout(resolve, milliseconds);
   });
+}
+
+function assertPaymentContracts() {
+  const addresses = [PaymentTokenAddress, PaymentHandlerAddress, PaymentAdapterAddress];
+  if (String(paymentConfig?.chainId) !== expectedChainId()
+    || addresses.some((address) => normalizedAffiliateAddress(address) === null)) {
+    throw new Error(t("Payment contracts are not configured for the selected chain."));
+  }
 }
 
 function assertPaymentContext() {
@@ -1304,6 +1327,9 @@ function buildInviteUrl(gameId) {
   inviteParams.set("rooms_api_url", normalizedBaseUrl());
   inviteParams.set("auth_api_url", normalizedAuthBaseUrl());
   inviteParams.set("chain_id", expectedChainId());
+  if (pageParams.has("server_url")) {
+    inviteParams.set("server_url", pageParams.get("server_url"));
+  }
   const creatorReferrer = normalizedAffiliateAddress(
     activeRoom?.creator_referrer_address ?? activeRoom?.created_by
   );
@@ -1346,7 +1372,11 @@ function buildPaidLaunchUrl(payloadKey, room) {
   launchParams.set("mode", "paid_room");
   launchParams.set("match_id", room.game_id);
   launchParams.set("player_count", String(room.player_count));
-  launchParams.set("server_url", defaultGameServerUrl());
+  const serverUrl = pageParams.get("server_url") || defaultGameServerUrl();
+  if (serverUrl === "") {
+    throw new Error(t("The game server URL is not configured."));
+  }
+  launchParams.set("server_url", serverUrl);
   launchParams.set("client_id", generatedClientId());
   launchParams.set("paid_launch_key", payloadKey);
   launchParams.set("language", entryLanguage());
@@ -1355,6 +1385,10 @@ function buildPaidLaunchUrl(payloadKey, room) {
 }
 
 function defaultGameServerUrl() {
+  const configuredUrl = globalThis.EvanopolisConfig?.gameServerUrl;
+  if (configuredUrl) {
+    return configuredUrl;
+  }
   if (isLocalBrowserHost()) {
     return "ws://127.0.0.1:8788/match";
   }
@@ -1409,7 +1443,7 @@ function normalizedAuthBaseUrl() {
 }
 
 function expectedChainId() {
-  return expectedChainIdInput.value.trim() || "421614";
+  return expectedChainIdInput.value.trim();
 }
 
 function assertExpectedChainId() {
@@ -1576,9 +1610,10 @@ async function openPaidClient() {
   }
 
   const payloadKey = paidLaunchStorageKey();
+  const launchUrl = buildPaidLaunchUrl(payloadKey, activeRoom);
   const payload = buildPaidLaunchPayload(admittedPayment);
   window.sessionStorage.setItem(payloadKey, JSON.stringify(payload));
-  window.location.assign(buildPaidLaunchUrl(payloadKey, activeRoom));
+  window.location.assign(launchUrl);
 }
 
 function renderPaidLaunchState() {

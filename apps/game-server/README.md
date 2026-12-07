@@ -110,6 +110,10 @@ WS /match
 
 Set `PORT` to override the local port.
 
+Free-play joins are enabled by default. Set `EVANOPOLIS_ENABLE_FREE_PLAY=false`
+or `0` to reject explicit free-play joins and joins that omit the mode with
+`free_play_disabled`. Paid-room joins continue through paid admission.
+
 Paid-room joins require the game server to know the trusted Rooms API and
 auth/payment service base URLs:
 

@@ -94,3 +94,37 @@ test("paid join rejects room tickets that do not fit their tier", async () => {
     "invalid_room_response"
   );
 });
+
+test("free-play can be disabled without affecting paid-room joins", async () => {
+  const original = process.env.EVANOPOLIS_ENABLE_FREE_PLAY;
+  process.env.EVANOPOLIS_ENABLE_FREE_PLAY = "false";
+  try {
+    assert.equal(
+      await parseEvanopolisJoinConfiguration({ mode: "free_play" }, undefined),
+      "free_play_disabled"
+    );
+    assert.equal(
+      await parseEvanopolisJoinConfiguration({}, undefined),
+      "free_play_disabled"
+    );
+    const paid = await joinPaidRoom({
+      entry_fee_tier: "custom",
+      entry_fee_amount: "2750000000000000000",
+      player_count: 6
+    });
+    assert.ok(typeof paid !== "string", `paid join failed: ${String(paid)}`);
+  } finally {
+    restoreEnv("EVANOPOLIS_ENABLE_FREE_PLAY", original);
+  }
+});
+
+test("free-play remains enabled by default", async () => {
+  const original = process.env.EVANOPOLIS_ENABLE_FREE_PLAY;
+  delete process.env.EVANOPOLIS_ENABLE_FREE_PLAY;
+  try {
+    const result = await parseEvanopolisJoinConfiguration({ mode: "free_play" }, undefined);
+    assert.ok(typeof result !== "string", `free-play join failed: ${String(result)}`);
+  } finally {
+    restoreEnv("EVANOPOLIS_ENABLE_FREE_PLAY", original);
+  }
+});

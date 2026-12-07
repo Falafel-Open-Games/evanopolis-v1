@@ -17,6 +17,7 @@ on:
       - scripts/test/verify-release-deployment.test.mjs
       - deploy/aws/quickstart/compose.yaml
       - deploy/aws/quickstart/start.sh
+      - deploy/aws/quickstart/write-web-config.sh
   push:
     tags:
       - "v*"
@@ -29,9 +30,9 @@ env:
   GODOT_STATUS: stable
   GODOT_PROJECT_DIR: godot
   BUNDLE_VERSION: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref_name }}
-  TABLETOP_AUTH_SOURCE_REVISION: 74bd7a81d2602c15d691c7c28820d9ad87692484
-  TABLETOP_AUTH_IMAGE: ghcr.io/falafel-open-games/tabletop-auth:sha-74bd7a81d2602c15d691c7c28820d9ad87692484
-  TABLETOP_AUTH_DIGEST: sha256:809ab1fd8f27b45159ee54e54d7121a7311dc296878985ccdef9090dba508b85
+  TABLETOP_AUTH_SOURCE_REVISION: 56222b0e1aaacafe89bc19881d8e4c05bde69acf
+  TABLETOP_AUTH_IMAGE: ghcr.io/falafel-open-games/tabletop-auth:sha-56222b0e1aaacafe89bc19881d8e4c05bde69acf
+  TABLETOP_AUTH_DIGEST: sha256:086b921027d3e2fe29ac1211acaac7d3c1388b12170e46020431805a5dd4af83
 
 jobs:
   build-release:

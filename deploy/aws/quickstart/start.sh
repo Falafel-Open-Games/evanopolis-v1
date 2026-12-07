@@ -71,26 +71,16 @@ if [[ ! -f "${archive}" ]]; then
     exit 1
 fi
 
-# Prepare the browser client only on the first run. To rebuild it after changing
-# domains, remove ./web and rerun this script.
+# Extract the browser client on first start and apply the current public settings.
 if [[ ! -f web/room-entry.html ]]; then
-    # Remove the archive's versioned top-level directory while extracting into
-    # the folder mounted by Caddy.
     mkdir -p web
     tar -xzf "${archive}" -C web --strip-components=1
-
-    # Replace packaged reference service URLs with this deployment's
-    # public HTTPS/WSS domains before Caddy serves the files. -print0/xargs -0
-    # keeps this safe if a future release contains filenames with spaces.
-    find web -type f \( -name '*.js' -o -name '*.html' \) -print0 | xargs -0 sed -i \
-        -e "s#https://evanopolis-v1-rooms-api-staging.fly.dev#https://${ROOMS_DOMAIN}#g" \
-        -e "s#https://tabletop-auth.fly.dev#https://${AUTH_DOMAIN}#g" \
-        -e "s#wss://evanopolis-v1-game-server-staging.fly.dev/match#wss://${GAME_DOMAIN}/match#g"
 fi
+bash ./write-web-config.sh web
 
 # The private auth image must already have been copied and loaded with
 # `docker load`. All other images are public and can be pulled anonymously.
-auth_image="ghcr.io/falafel-open-games/tabletop-auth:sha-74bd7a81d2602c15d691c7c28820d9ad87692484"
+auth_image="ghcr.io/falafel-open-games/tabletop-auth:sha-56222b0e1aaacafe89bc19881d8e4c05bde69acf"
 if ! docker image inspect "${auth_image}" >/dev/null 2>&1; then
     echo "Missing private tabletop-auth image. Copy its archive here and run:" >&2
     echo "  gzip -dc <tabletop-auth-release-archive.tar.gz> | docker load" >&2

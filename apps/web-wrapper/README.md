@@ -141,11 +141,22 @@ Run the game server separately and connect the page to:
 ws://127.0.0.1:8788/match
 ```
 
-When served from GitHub Pages, the debug page defaults to the staging server:
+## Public runtime configuration
 
-```text
-wss://evanopolis-v1-game-server-staging.fly.dev/match
-```
+Set `globalThis.EvanopolisConfig` in the served `runtime-config.js` with
+`roomsApiUrl`, `authApiUrl`, and `gameServerUrl` (including the WebSocket path).
+The entry pages also accept explicit `rooms_api_url`, `auth_api_url`, and
+`server_url` query parameters where applicable. Local development keeps the
+localhost endpoint defaults.
+
+For on-chain payments, configure the `payment` object with `chainId`,
+`tokenAddress`, `handlerAddress`, and `adapterAddress`. Use the matching chain
+and adapter in tabletop-auth. Arbitrum Sepolia is supported when explicitly
+configured. Never put private keys or RPC credentials in this public file.
+
+The AWS deployment scripts generate the file from `ROOMS_DOMAIN`,
+`AUTH_DOMAIN`, `GAME_DOMAIN`, `CHAIN_ID`, `PAYMENT_TOKEN_ADDRESS`,
+`PAYMENT_HANDLER_ADDRESS`, and `PAYMENT_ADAPTER_ADDRESS`.
 
 ## GitHub Pages
 

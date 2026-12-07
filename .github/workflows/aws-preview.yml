@@ -189,6 +189,7 @@ jobs:
             deploy/aws/quickstart/compose.yaml \
             deploy/aws/quickstart/Caddyfile \
             deploy/aws/quickstart/deploy-preview.sh \
+            deploy/aws/quickstart/write-web-config.sh \
             "${target}:${AWS_PREVIEW_DEPLOY_PATH}/"
           scp -i "${HOME}/.ssh/aws-preview" \
             dist/evanopolis-v1-web-preview-*.tar.gz \
@@ -208,6 +209,10 @@ jobs:
           build_version="$(sed -nE 's/^[[:space:]]*"build_version":[[:space:]]*"([A-Za-z0-9_.-]+)",?$/\1/p' dist/web-release-manifest.json)"
           curl -fsS https://play.evanopolis.evervaluecoin.com/ | grep -Fq "Version ${build_version}"
           curl -fsS https://play.evanopolis.evervaluecoin.com/free-entry.html | grep -Fq "Version ${build_version}"
+          runtime_config="$(curl -fsS https://play.evanopolis.evervaluecoin.com/runtime-config.js)"
+          grep -Fq 'roomsApiUrl: "https://rooms.evanopolis.evervaluecoin.com"' <<<"${runtime_config}"
+          grep -Fq 'authApiUrl: "https://auth.evanopolis.evervaluecoin.com"' <<<"${runtime_config}"
+          grep -Fq 'gameServerUrl: "wss://game.evanopolis.evervaluecoin.com/match"' <<<"${runtime_config}"
           curl -fsSI https://play.evanopolis.evervaluecoin.com/free-entry.html | grep -Fiq 'cache-control: no-cache'
           curl -fsS --compressed --dump-header /tmp/game-wasm-headers \
             --output /dev/null https://play.evanopolis.evervaluecoin.com/game/index.wasm

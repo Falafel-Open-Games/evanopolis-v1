@@ -142,6 +142,10 @@ export async function parseEvanopolisJoinConfiguration(
     };
   }
 
+  if (!allowsFreePlay()) {
+    return "free_play_disabled";
+  }
+
   if (existing_match !== undefined && existing_match.join_mode !== "free_play") {
     return "join_mode_mismatch";
   }
@@ -243,4 +247,9 @@ function parseRandomSeed(value: unknown): RandomSeedParseResult {
 function allowsClientRandomSeed(): boolean {
   const value = process.env.EVANOPOLIS_ALLOW_CLIENT_RANDOM_SEED?.trim().toLowerCase();
   return value === "1" || value === "true";
+}
+
+function allowsFreePlay(): boolean {
+  const value = process.env.EVANOPOLIS_ENABLE_FREE_PLAY?.trim().toLowerCase();
+  return value !== "0" && value !== "false";
 }
