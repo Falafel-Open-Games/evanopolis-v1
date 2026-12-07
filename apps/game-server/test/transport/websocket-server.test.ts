@@ -556,7 +556,7 @@ test("websocket clients can join, receive broadcasts, and send turn commands", a
     rules: new EvanopolisRulesAdapter(),
     parse_join_configuration: () => ({
       player_count: 3,
-      initial_state_options: { random_seed: "transport-demo" }
+      initial_state_options: { random_seed: "transport-demo-0" }
     }),
     should_log_events: false
   });
@@ -2872,7 +2872,7 @@ function settlementApiMatch(
   phase: "active" | "finished"
 ): PersistedMatch<EvanopolisMatchState> {
   return {
-    format_version: 7,
+    format_version: 8,
     match_id,
     join_mode: "free_play",
     player_count: 2,

@@ -112,6 +112,29 @@ ranked wallets, and monetary allocations. Together they are sufficient input
 for deterministic replay tooling built against the matching `ruleset_id` and
 server source revision.
 
+Starting with RC5, the complete UTF-8 seed reveal is the HMAC-SHA256 key.
+The server generates that seed from 32 random bytes encoded as 64 hex
+characters. The commitment remains SHA-256 of the revealed UTF-8 string.
+
+For a bounded draw, compute HMAC-SHA256 over the UTF-8 message
+`evanopolis:v1:rng:<domain>:<counter>:<attempt>`. Use zero-based counters
+and start the attempt at zero. Interpret the whole digest as an unsigned
+big-endian integer. For bound `n`, reject values at or above
+`2^256 - (2^256 mod n)` and increment the attempt on rejection. The accepted
+index is the digest integer modulo `n`.
+
+- `dice:1` and `dice:2` use the roll count before the roll and bound 6. Add 1
+  to each index to get its die face.
+- `jackpot` uses the draw count before the draw and bound 6. The index selects
+  the seat color.
+- `deck:luck` and `deck:destiny` shuffle the initial card lists in definition
+  order using Fisher–Yates. Walk from the final index down to 1, using
+  successive counters starting at zero and a bound of the current index plus 1.
+
+RC5 persists match state in format 8. Earlier in-progress matches
+cannot be resumed on this format, since mixing RNG versions would invalidate
+seed-based replay.
+
 V1 exposes and preserves these inputs but does not ship an interactive replay
 viewer or a general analytics service. Consumers must store the returned
 schema version and must not infer fields from console log text.

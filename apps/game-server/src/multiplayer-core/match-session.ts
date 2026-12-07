@@ -11,7 +11,7 @@ import type {
   RulesInitialStateOptions,
   SpectatorSeat
 } from "./types.js";
-import type { PersistedMatch } from "./match-persistence.js";
+import { PersistedMatchFormatVersion, type PersistedMatch } from "./match-persistence.js";
 
 export interface MatchSessionOptions<State, Snapshot, Definition> {
   readonly match_id: string;
@@ -300,7 +300,7 @@ export class MatchSession<State, Snapshot, Definition> {
 
   persistedState(): PersistedMatch<State> {
     return structuredClone({
-      format_version: 7 as const,
+      format_version: PersistedMatchFormatVersion,
       match_id: this.match_id,
       join_mode: this.join_mode,
       player_count: this.player_count,
@@ -317,7 +317,7 @@ export class MatchSession<State, Snapshot, Definition> {
 
   restoreFrom(persisted: PersistedMatch<State>, disconnect_all = false): void {
     if (
-      persisted.format_version !== 7
+      persisted.format_version !== PersistedMatchFormatVersion
       || persisted.match_id !== this.match_id
       || persisted.join_mode !== this.join_mode
       || persisted.player_count !== this.player_count

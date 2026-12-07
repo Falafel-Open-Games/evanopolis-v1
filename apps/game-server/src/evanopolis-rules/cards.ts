@@ -6,7 +6,8 @@
 import type { MatchEvent } from "../multiplayer-core/types.js";
 import type { EvanopolisBoardSpace } from "./board-v1.js";
 import { spaceAt } from "./board-v1.js";
-import { assertDefined, seededRandom } from "./rule-utils.js";
+import { randomIndex } from "./randomness.js";
+import { assertDefined } from "./rule-utils.js";
 import { EvaMicroUnitsPerEva, formatEvaMicro } from "./eva-money.js";
 
 export type EvanopolisCardDeckId = "luck" | "destiny";
@@ -270,7 +271,8 @@ export function createInitialCardDecks(random_seed: string): readonly Evanopolis
     deck_id: deck.deck_id,
     card_ids: shuffleStrings(
       deck.cards.map((card) => card.card_id),
-      `${random_seed}:${deck.deck_id}`
+      random_seed,
+      deck.deck_id
     )
   }));
 }
@@ -345,11 +347,11 @@ function cardDefinition(
     ?.cards.find((card) => card.card_id === card_id);
 }
 
-function shuffleStrings(values: readonly string[], seed: string): readonly string[] {
+function shuffleStrings(values: readonly string[], random_seed: string, deck_id: string): readonly string[] {
   const shuffled = values.slice();
-  const random = seededRandom(seed);
+  const domain = `deck:${deck_id}`;
   for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swap_index = Math.floor(random() * (index + 1));
+    const swap_index = randomIndex(random_seed, domain, shuffled.length - 1 - index, index + 1);
     const current_value = shuffled[index];
     const swap_value = shuffled[swap_index];
     assertDefined(current_value, "current shuffle value");
