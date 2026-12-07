@@ -1,20 +1,65 @@
 # Evanopolis V1 Operator Handoff
 
-Status: V1 release runbook. Exact artifact identifiers are supplied by the
-manifest attached to the frozen GitHub release candidate.
-
-Current validation evidence and any rejected-candidate reasons are recorded in
-[the September 25 candidate audit](2026-09-25-release-candidate-validation.md).
-
-This document is the starting point for deploying Evanopolis V1. A release
-manifest identifies the immutable artifacts; deployment acceptance remains an
-operator action and is never implied merely by creating a tag.
+The immutable release manifest identifies the exact web bundle and service
+images for V1. The [RC5 checklist](https://github.com/Falafel-Open-Games/evanopolis-v1/issues/63)
+records implementation and verification. The
+[RC4 delivery dashboard](v1-delivery-dashboard.md) remains a historical record.
 
 For the canonical component, trust-boundary, and request-flow diagrams, see
 [`../architecture/architecture-overview.md`](../architecture/architecture-overview.md).
 
 For a direct, AWS Console-based installation tutorial, use
 [`../deployment/live-server-setup.md`](../deployment/live-server-setup.md).
+
+## RC5 release notes
+
+RC5 (`v1.0.0-rc.5`) is the final planned release candidate for the contracted
+Evanopolis V1 delivery. The receiving team owns ongoing integration, deployment, operation,
+and development. The release evidence covers the V1 changes below. Mainnet
+readiness and production acceptance remain outside this delivery.
+
+- **RC5-01 — Deterministic randomness.** Dice, initial card shuffles and
+  jackpot draws use domain-separated HMAC-SHA256 with the complete 256-bit
+  server seed. The SHA-256 commitment and end-of-match reveal remain
+  available for replay. [Evanopolis #69](https://github.com/Falafel-Open-Games/evanopolis-v1/pull/69)
+- **RC5-02 — Restart recovery.** With PostgreSQL persistence configured, the
+  Game Server recovers active matches before accepting connections. The
+  current player receives a full 90-second turn even if everyone is offline.
+  Ordinary player reconnects preserve the running deadline.
+  [Evanopolis #70](https://github.com/Falafel-Open-Games/evanopolis-v1/pull/70)
+- **RC5-03 — Payment verification.** RPC outages return HTTP 503 and missing
+  payments return HTTP 422. Verified payment recording and paid-seat
+  confirmation commit in one PostgreSQL transaction. An expired reservation
+  can be recovered with a confirmed payment while its original seat remains
+  available. [Tabletop-auth #18](https://github.com/Falafel-Open-Games/tabletop-auth/pull/18),
+  [Evanopolis #67](https://github.com/Falafel-Open-Games/evanopolis-v1/pull/67)
+- **RC5-04 — Free play.** Set `EVANOPOLIS_ENABLE_FREE_PLAY=false` or `0` to
+  reject explicit free-play joins and joins that omit the mode. Free play is
+  enabled by default. Paid-room admission uses the existing payment checks.
+  [Evanopolis #64](https://github.com/Falafel-Open-Games/evanopolis-v1/pull/64)
+- **RC5-05 — Browser configuration.** A public `runtime-config.js` supplies the
+  deployed service URLs, payment chain and contract addresses. Local endpoint
+  defaults remain available. Arbitrum Sepolia can be configured explicitly
+  for testing. [Evanopolis #65](https://github.com/Falafel-Open-Games/evanopolis-v1/pull/65)
+- **RC5-09 — Browser tab recovery.** Returning to an inactive tab requests a
+  fresh authoritative snapshot. Live presentation resumes after the matching
+  response. Recent eligible events remain available in the event history
+  without replaying their animations and notifications.
+  [Evanopolis #66](https://github.com/Falafel-Open-Games/evanopolis-v1/pull/66),
+  [Evanopolis #68](https://github.com/Falafel-Open-Games/evanopolis-v1/pull/68)
+
+**Compatibility and limitations.** RC5 persists match state in format 8.
+Matches started under RC4 or earlier must finish on their original version or
+start as new matches on RC5. A suspended browser can still lose its socket
+connection, and the game server continues to run turns while clients are
+offline. Settlement execution and on-chain payout reconciliation belong to the
+receiving team.
+
+Use the GitHub release's `release-manifest.yaml` and `SHA256SUMS` to identify
+the released artifacts. The `tabletop-auth` image is pinned separately in the
+manifest and is available to authorized recipients through the private registry.
+Implementation and staging verification are recorded in
+[issue #63](https://github.com/Falafel-Open-Games/evanopolis-v1/issues/63).
 
 ## Deployable Artifacts
 
@@ -101,14 +146,19 @@ Reconcile it with the pinned auth revision's `.env.example` before deployment.
 Keep private keys, database credentials, Redis credentials, RPC credentials,
 and deployment tokens in the target platform's secret manager.
 
-The browser currently selects its service URLs from hostname-sensitive defaults
-or explicit query parameters. Before production acceptance, verify that the
-published entry URL resolves to the intended Rooms API, auth API, and game
-WebSocket endpoints. Do not rely on the current Fly staging defaults for a
-client-owned environment. A runtime deployment configuration file remains a
-cross-lane requirement for a portable production bundle; until it exists, this
-limitation must be called out in release notes and endpoint selection must be
-validated explicitly.
+The static web bundle reads its public configuration from `runtime-config.js`.
+Set `roomsApiUrl`, `authApiUrl`, and `gameServerUrl` to the deployed endpoints.
+Set `payment.chainId`, `payment.tokenAddress`, `payment.handlerAddress`, and
+`payment.adapterAddress` to the chosen chain and its contracts. Tabletop-auth
+must use the same chain and adapter. The AWS scripts populate the file from
+`ROOMS_DOMAIN`, `AUTH_DOMAIN`, `GAME_DOMAIN`, `CHAIN_ID`, and the
+`PAYMENT_TOKEN_ADDRESS`, `PAYMENT_HANDLER_ADDRESS`, and
+`PAYMENT_ADAPTER_ADDRESS` variables. The file contains public values only.
+
+The Game Server uses `EVANOPOLIS_ROOMS_API_URL` and
+`EVANOPOLIS_AUTH_API_URL` for paid admission. Set
+`EVANOPOLIS_MATCH_DATABASE_URL` for durable game state and restart recovery.
+Set `EVANOPOLIS_ENABLE_FREE_PLAY` to `false` or `0` to disable free play.
 
 ## Startup Order
 
@@ -165,10 +215,10 @@ URLs, or RPC URLs containing credentials into the handoff record.
 ## Persistence and Backup
 
 - The game server persists accepted joins and gameplay transitions in
-  PostgreSQL when `EVANOPOLIS_MATCH_DATABASE_URL` is configured. It restores a
-  match when a player reconnects after a restart. Keep one game-server replica:
-  command serialization remains in-process and concurrent replicas are not yet
-  supported.
+  PostgreSQL when `EVANOPOLIS_MATCH_DATABASE_URL` is configured. It recovers
+  active matches of the current format on startup and starts their new turn
+  deadlines without a client connection. Use one Game Server replica because
+  command serialization is in-process.
 - Configure `EVANOPOLIS_SETTLEMENT_API_TOKEN` as a separate random secret and
   disclose it only to the external payout/audit service. Rotate it by updating
   both systems; it is not a player JWT and must never be embedded in the web
@@ -217,9 +267,10 @@ a restore test.
    data only when a reviewed schema or data migration requires it; the current
    Evanopolis services do not provide automated migrations.
 
-Restarting or rolling back the game server disconnects clients temporarily,
-but persisted matches resume when players reconnect. Back up PostgreSQL before
-upgrades and verify reconnect recovery as part of the smoke path.
+A same-version restart temporarily disconnects clients while the server
+recovers active matches from PostgreSQL. A fresh deadline starts during
+recovery, and reconnecting clients receive the current state. Cross-version
+resume and rollback of active matches are outside the V1 persistence contract.
 
 The AWS quickstart requires `ROOMS_IMAGE` and `GAME_IMAGE` in `tag@digest`
 form plus the matching `EVANOPOLIS_BUILD_VERSION`; it has no old-image or
@@ -321,7 +372,6 @@ its payout system must define and retain the necessary attribution records.
 The aggregate V1 settlement amount alone intentionally does not prescribe how
 to divide it.
 
-The current project-hosted Fly and GitHub Pages services are staging evidence,
-not proof of deployment in the client's environment. See
-`docs/deployment/staging-paid-flow.md` for the last recorded staged paid-path
-validation and its date.
+The project-hosted AWS Preview and GitHub Pages environments are used for
+staging and review. Issue #63 records the RC5 verification. Deployment and
+acceptance in the receiving team's environment remain with that team.
