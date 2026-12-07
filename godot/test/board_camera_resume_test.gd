@@ -8,11 +8,14 @@ class SnapshotClientSpy:
 
     var requests: Array[Dictionary] = []
 
-    func request_snapshot(match_id: String, client_id: String, seen_revision: int) -> void:
+    func request_snapshot(
+        match_id: String, client_id: String, seen_revision: int, request_id: String = ""
+    ) -> void:
         requests.append({
             "match_id": match_id,
             "client_id": client_id,
             "seen_revision": seen_revision,
+            "request_id": request_id,
         })
 
 
@@ -100,12 +103,26 @@ func _run() -> void:
     camera_controller.apply_zoom(false, true)
     server_client.call("_set_web_page_hidden", true)
     server_client.call("_set_web_page_hidden", false)
-    if not is_equal_approx(camera.fov, 8.0):
-        push_error("visibility return should snap the authoritative post-roll snapshot near")
+    if snapshot_spy.requests.size() != 1 or str(snapshot_spy.requests[0]["request_id"]).is_empty():
+        push_error("visibility return should request exactly one correlated snapshot")
         quit(1)
         return
-    if snapshot_spy.requests.size() != 1:
-        push_error("visibility return should request exactly one authoritative snapshot")
+    var snapshot: Dictionary = view_model.snapshot.duplicate(true)
+    server_client.call("_on_server_message_received", {
+        "type": "match_snapshot",
+        "snapshot": snapshot,
+    })
+    if not is_equal_approx(camera.fov, 25.8):
+        push_error("camera should stay in place while waiting for the requested snapshot")
+        quit(1)
+        return
+    server_client.call("_on_server_message_received", {
+        "type": "match_snapshot",
+        "request_id": snapshot_spy.requests[0]["request_id"],
+        "snapshot": snapshot,
+    })
+    if not is_equal_approx(camera.fov, 8.0):
+        push_error("the requested post-roll snapshot should snap the camera near")
         quit(1)
         return
     if presentation_queue.is_busy():
