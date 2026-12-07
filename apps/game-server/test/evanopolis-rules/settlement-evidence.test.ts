@@ -80,7 +80,7 @@ function finishedMatch(join_mode: "free_play" | "paid_room"): PersistedMatch<Eva
     }
   );
   return {
-    format_version: 7,
+    format_version: 8,
     match_id: initial.match_id,
     join_mode,
     player_count: 2,

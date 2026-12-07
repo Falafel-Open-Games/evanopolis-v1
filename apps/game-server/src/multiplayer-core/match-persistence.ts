@@ -8,8 +8,10 @@ import type {
   SpectatorSeat
 } from "./types.js";
 
+export const PersistedMatchFormatVersion = 8;
+
 export interface PersistedMatch<State> {
-  readonly format_version: 7;
+  readonly format_version: typeof PersistedMatchFormatVersion;
   readonly match_id: string;
   readonly join_mode: "free_play" | "paid_room";
   readonly player_count: number;

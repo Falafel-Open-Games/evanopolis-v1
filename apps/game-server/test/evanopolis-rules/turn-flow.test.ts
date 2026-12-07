@@ -8,6 +8,7 @@ import type {
   EvanopolisSnapshot,
   MatchContext
 } from "../../src/index.js";
+import { rollDice } from "../../src/evanopolis-rules/dice.js";
 import { evaMicroFromDecimal } from "../../src/evanopolis-rules/eva-money.js";
 
 const RawTestStartingBalanceEva = 50;
@@ -110,35 +111,16 @@ function monetaryTotal(state: EvanopolisMatchState): number {
 function seedForRolls(rolls: readonly [number, number][]): string {
   for (let seed_index = 0; seed_index < 10000; seed_index += 1) {
     const seed = `test-seed-${seed_index}`;
-    const matches = rolls.every(([die_1, die_2], roll_index) =>
-      deterministicTestDie(seed, roll_index, 1) === die_1
-      && deterministicTestDie(seed, roll_index, 2) === die_2
-    );
+    const matches = rolls.every(([die_1, die_2], roll_index) => {
+      const dice = rollDice(seed, roll_index);
+      return dice.die_1 === die_1 && dice.die_2 === die_2;
+    });
     if (matches) {
       return seed;
     }
   }
 
   throw new Error(`No deterministic dice seed found for ${JSON.stringify(rolls)}`);
-}
-
-function deterministicTestDie(random_seed: string, dice_roll_count: number, die_index: number): number {
-  return Math.floor(seededTestRandom(`${random_seed}:dice:${dice_roll_count}:${die_index}`)() * 6) + 1;
-}
-
-function seededTestRandom(seed: string): () => number {
-  let state = 2166136261;
-  for (let index = 0; index < seed.length; index += 1) {
-    state ^= seed.charCodeAt(index);
-    state = Math.imul(state, 16777619);
-  }
-  return () => {
-    state += 0x6d2b79f5;
-    let value = state;
-    value = Math.imul(value ^ (value >>> 15), value | 1);
-    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 test("non-active player cannot roll", () => {
@@ -174,7 +156,7 @@ test("gameplay command before active match phase is rejected by rules", () => {
 });
 
 test("active player can roll once and the snapshot contains renderable dice and pawn state", () => {
-  const match = createActiveMatch("test-seed-25");
+  const match = createActiveMatchWithRolls([[3, 4]]);
 
   const result = match.handleCommand(command({}));
 
@@ -524,7 +506,7 @@ test("jailed player serves a sentence instead of rolling on their next turn", ()
 });
 
 test("landing on destiny waits for acknowledgement before applying card effect", () => {
-  const match = createActiveMatch("test-seed-14");
+  const match = createActiveMatchWithRolls([[6, 6]]);
 
   const roll_result = match.handleCommand(command({}));
 

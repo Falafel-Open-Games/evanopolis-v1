@@ -39,6 +39,7 @@ test("server seeds are unpredictable and remain private until the match finishes
     .digest("hex");
 
   assert.notEqual(first_state.random_seed, "evanopolis:public-room-id");
+  assert.match(first_state.random_seed, /^[0-9a-f]{64}$/);
   assert.notEqual(first_state.random_seed, second_state.random_seed);
   assert.equal(definition.random_seed_commitment, expected_commitment);
   assert.equal(active_snapshot.random_seed_commitment, expected_commitment);
