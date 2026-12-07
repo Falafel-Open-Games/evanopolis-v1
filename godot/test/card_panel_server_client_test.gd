@@ -12,11 +12,14 @@ class SnapshotClientSpy:
 
     var requests: Array[Dictionary] = []
 
-    func request_snapshot(match_id: String, client_id: String, seen_revision: int) -> void:
+    func request_snapshot(
+        match_id: String, client_id: String, seen_revision: int, request_id: String = ""
+    ) -> void:
         requests.append({
             "match_id": match_id,
             "client_id": client_id,
             "seen_revision": seen_revision,
+            "request_id": request_id,
         })
 
 
@@ -192,8 +195,11 @@ func _test_snapshot_refresh_requests_current_revision(server_client: Node) -> vo
     _assert_equal(spy.requests[0].get("seen_revision", -1), view_model.revision, "snapshot refresh reports current revision")
 
     server_client.call("_set_web_page_hidden", true)
+    server_client.call("_request_authoritative_snapshot")
+    _assert_equal(spy.requests.size(), 1, "periodic refresh pauses while hidden")
     server_client.call("_set_web_page_hidden", false)
     _assert_equal(spy.requests.size(), 2, "returning to a hidden tab requests a snapshot immediately")
+    _assert_true(str(spy.requests[0]["request_id"]).is_empty(), "periodic refresh allows a lightweight response")
     server_client.set("game_server_client", original_client)
 
 
@@ -206,28 +212,66 @@ func _test_visibility_return_forces_authoritative_resync(server_client: Node) ->
     server_client.set("has_joined_once", true)
     var view_model: Variant = server_client.get("view_model")
     var presentation_queue: Variant = server_client.get("presentation_queue")
+    _apply_snapshot_for_player(server_client, "player_1", "player_1", ["request_roll"], 50, null)
     var current_revision: int = view_model.revision
-    presentation_queue.call("cancel_and_resync_to_revision", current_revision)
+    var snapshot: Dictionary = view_model.snapshot.duplicate(true)
+    snapshot["revision"] = current_revision + 1
+    var queued_event: Dictionary = {
+        "type": "match_event",
+        "revision": current_revision + 1,
+        "event": { "type": "player_eliminated", "player_id": "player_2" },
+    }
+    var last_event: Dictionary = view_model.latest_event.duplicate(true)
+    var toast_panel: PanelContainer = _toast_panel(server_client)
+    server_client.get("toast_presenter").call("show", "Old notification")
     server_client.call("_set_web_page_hidden", true)
+    _assert_true(not toast_panel.visible, "hiding dismisses the current toast")
+    server_client.call("_on_server_message_received", queued_event)
+    _assert_equal(view_model.latest_event, last_event, "hidden gameplay events are discarded")
     server_client.call("_notification", Node.NOTIFICATION_APPLICATION_RESUMED)
-    _assert_true(
-        not bool(server_client.get("application_is_paused")),
-        "Godot can report resumed before the browser visibility callback"
-    )
-    _assert_true(bool(server_client.get("web_page_is_hidden")), "browser hidden state remains authoritative")
+    _assert_true(bool(server_client.get("web_page_is_hidden")), "browser visibility remains authoritative")
     server_client.call("_set_web_page_hidden", false)
     _assert_equal(spy.requests.size(), 1, "visibility return requests one authoritative snapshot")
-    _assert_true(server_client.get("awaiting_visibility_snapshot"), "visibility recovery awaits its snapshot")
-    _assert_true(not presentation_queue.call("is_busy"), "visibility recovery discards local animation")
+    var request_id: String = spy.requests[0]["request_id"]
+    _assert_true(not request_id.is_empty(), "visibility recovery requests a full correlated snapshot")
+    _assert_true(not presentation_queue.call("is_busy"), "hide cancels local presentation")
+    server_client.call("_request_authoritative_snapshot")
+    _assert_equal(spy.requests.size(), 1, "periodic refresh waits for visibility recovery")
     server_client.call("_on_server_message_received", {
         "type": "snapshot_current",
         "revision": current_revision,
     })
-    _assert_true(
-        not server_client.get("awaiting_visibility_snapshot"),
-        "current acknowledgement completes visibility recovery"
-    )
-    _assert_true(not server_client.get("is_synchronizing"), "current acknowledgement clears synchronization")
+    server_client.call("_on_server_message_received", {
+        "type": "match_snapshot",
+        "snapshot": snapshot,
+    })
+    server_client.call("_on_server_message_received", {
+        "type": "match_snapshot",
+        "request_id": "previous-request",
+        "snapshot": snapshot,
+    })
+    server_client.call("_on_server_message_received", queued_event)
+    _assert_equal(view_model.revision, current_revision, "queued snapshots cannot complete visibility recovery")
+    _assert_equal(view_model.latest_event, last_event, "queued events are not replayed on return")
+    _assert_true(not toast_panel.visible, "queued notifications stay hidden")
+    _assert_true(server_client.get("is_synchronizing"), "unrelated messages leave synchronization pending")
+
+    server_client.call("_on_server_message_received", {
+        "type": "match_snapshot",
+        "request_id": request_id,
+        "snapshot": snapshot,
+    })
+    _assert_equal(view_model.revision, current_revision + 1, "matching response installs authoritative state")
+    _assert_true(str(server_client.get("pending_visibility_snapshot_id")).is_empty(), "matching response clears the request")
+    _assert_true(not server_client.get("is_synchronizing"), "matching response completes synchronization")
+    _assert_true(not presentation_queue.call("is_busy"), "fresh snapshot applies without animation")
+    _assert_true(not toast_panel.visible, "fresh snapshot does not replay notifications")
+    queued_event["revision"] = current_revision + 2
+    server_client.call("_on_server_message_received", queued_event)
+    _assert_equal(view_model.latest_event.get("revision"), current_revision + 2, "new events are processed after recovery")
+    _assert_true(toast_panel.visible, "new notifications resume after recovery")
+    server_client.get("toast_presenter").call("dismiss")
+    presentation_queue.call("cancel_and_resync_to_revision", view_model.revision)
     server_client.set("game_server_client", original_client)
 
 
@@ -1264,10 +1308,13 @@ func _test_toast_panel_anchors_to_bottom_left(server_client: Node) -> void:
     _assert_true(not bool(server_client.get("application_has_focus")), "browser focus loss is tracked")
     server_client.call("_notification", Node.NOTIFICATION_APPLICATION_FOCUS_IN)
     _assert_true(bool(server_client.get("application_has_focus")), "browser focus return is tracked")
+    var client_status: String = server_client.get("client_status")
+    server_client.set("client_status", "closed")
     server_client.call("_set_web_page_hidden", true)
     _assert_true(not bool(server_client.get("application_has_focus")), "hidden web page loses audio focus")
     _assert_true(bool(server_client.get("application_is_paused")), "hidden web page pauses application audio")
     server_client.call("_set_web_page_hidden", false)
+    server_client.set("client_status", client_status)
     _assert_true(bool(server_client.get("application_has_focus")), "visible web page restores audio focus")
     _assert_true(not bool(server_client.get("application_is_paused")), "visible web page resumes application audio")
     music_button.button_pressed = false

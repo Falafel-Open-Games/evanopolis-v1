@@ -283,11 +283,17 @@ change as the game rules evolve. Static metadata such as board labels and fixed
 prices belongs in `match_definition`, not in every `match_snapshot`.
 
 Joined clients may send `request_snapshot` with their `match_id`, `client_id`,
-and `seen_revision`. When that revision still matches the server, the server
-responds only with `{"type":"snapshot_current","revision":4}`. When it does
-not match, the server sends the complete player-specific `match_snapshot`.
-This makes periodic health checks inexpensive without weakening reconnect or
-stale-state recovery.
+and `seen_revision`. If they set `supports_snapshot_current: true` and the
+revision matches, the server replies with `{"type":"snapshot_current","revision":4}`.
+Other requests receive the complete player-specific `match_snapshot`.
+
+When a browser tab becomes visible again, the client sends a snapshot request
+with a unique `request_id` (a nonempty string of at most 64 characters). The
+server always replies with a full `match_snapshot` carrying that ID, even if
+the revision already matches. The client waits for that reply, applies it
+immediately, and resumes live presentation. Gameplay events queued during
+suspension are omitted from live presentation. The snapshot may still contain
+recent events for the event history.
 
 ## Authority Rules
 

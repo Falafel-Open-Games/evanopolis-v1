@@ -639,8 +639,14 @@ async function handleSocketMessage<State, Snapshot, Definition>(
       sendJson(session.socket, { type: "command_rejected", reason: "invalid_match_id" });
       return;
     }
+    const request_id = parsed_message.request_id;
+    if (request_id !== undefined && (typeof request_id !== "string" || request_id.length === 0 || request_id.length > 64)) {
+      sendJson(session.socket, { type: "command_rejected", reason: "invalid_request_id" });
+      return;
+    }
     if (
-      parsed_message.supports_snapshot_current === true
+      request_id === undefined
+      && parsed_message.supports_snapshot_current === true
       && snapshot_identity.seen_revision === match.getRevision()
     ) {
       sendJson(session.socket, {
@@ -651,7 +657,8 @@ async function handleSocketMessage<State, Snapshot, Definition>(
     }
     sendJson(session.socket, {
       type: "match_snapshot",
-      snapshot: match.snapshotFor(session.seat_client_id)
+      snapshot: match.snapshotFor(session.seat_client_id),
+      ...(request_id === undefined ? {} : { request_id })
     });
     return;
   }

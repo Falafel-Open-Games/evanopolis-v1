@@ -103,11 +103,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+
+          godot --headless --editor --path "${GODOT_PROJECT_DIR}" --import
           godot \
             --headless \
             --path "${GODOT_PROJECT_DIR}" \
             --script res://test/game_server_config_test.gd \
             --log-file /tmp/evanopolis-godot-config-test.log
+          godot \
+            --headless \
+            --path "${GODOT_PROJECT_DIR}" \
+            --script res://test/card_panel_server_client_test.gd \
+            --log-file /tmp/evanopolis-godot-card-panel-test.log \
+            -- --no-auto-join
 
       - name: Check server-connected Godot scene
         shell: bash

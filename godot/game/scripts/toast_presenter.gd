@@ -311,6 +311,15 @@ func _replay_selected() -> void:
     replay_requested.emit(history_events[history_index])
 
 
+func dismiss() -> void:
+    serial += 1
+    if tween != null:
+        tween.kill()
+    panel.visible = false
+    panel.offset_top = VisibleOffsetTop
+    panel.offset_bottom = VisibleOffsetBottom
+
+
 func show(message: String) -> void:
     assert(message != "")
     assert(panel != null)

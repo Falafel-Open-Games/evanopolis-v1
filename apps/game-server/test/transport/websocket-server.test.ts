@@ -814,6 +814,23 @@ test("snapshot request privately refreshes a joined client without changing revi
       type: "request_snapshot",
       match_id,
       client_id: "client-b",
+      seen_revision: 3,
+      supports_snapshot_current: true,
+      request_id: "visibility-1"
+    }));
+    const visibility_snapshot = await waitForMessage(
+      client_b.messages,
+      "match_snapshot",
+      (message) => message.request_id === "visibility-1"
+    );
+    assert.equal(snapshotRevision(visibility_snapshot), 3);
+    assert.equal(snapshotLocalPlayer(visibility_snapshot), "player_2");
+    client_b.messages.length = 0;
+
+    client_b.socket.send(JSON.stringify({
+      type: "request_snapshot",
+      match_id,
+      client_id: "client-b",
       seen_revision: 2
     }));
     const refreshed_snapshot = await waitForMessage(
@@ -822,6 +839,7 @@ test("snapshot request privately refreshes a joined client without changing revi
       (message) => snapshotRevision(message) === 3
     );
     assert.equal(snapshotLocalPlayer(refreshed_snapshot), "player_2");
+    assert.equal(refreshed_snapshot.request_id, undefined);
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(countMessages(clients[0]!.messages, "match_snapshot"), 0);
     assert.equal(countMessages(clients[2]!.messages, "match_snapshot"), 0);
