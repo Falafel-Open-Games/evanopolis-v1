@@ -116,6 +116,7 @@ jobs:
             --script res://test/card_panel_server_client_test.gd \
             --log-file /tmp/evanopolis-godot-card-panel-test.log \
             -- --no-auto-join
+          timeout 30s godot --headless --path "${GODOT_PROJECT_DIR}" --script res://test/board_camera_resume_test.gd --log-file /tmp/board-camera-resume.log
 
       - name: Check server-connected Godot scene
         shell: bash
