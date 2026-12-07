@@ -20,9 +20,6 @@ func connect_to_server(required_server_url: String) -> void:
 
     close()
     socket = WebSocketPeer.new()
-    # Allow snapshots queued while the browser tab is suspended.
-    socket.inbound_buffer_size = 4 << 20
-    socket.max_queued_packets = 4096
     server_url = required_server_url
     var error: Error = socket.connect_to_url(server_url)
     if error != OK:
@@ -68,17 +65,22 @@ func send_command(command: Dictionary) -> void:
     send_json(command)
 
 
-func request_snapshot(match_id: String, client_id: String, seen_revision: int) -> void:
+func request_snapshot(
+    match_id: String, client_id: String, seen_revision: int, request_id: String = ""
+) -> void:
     assert(match_id != "")
     assert(client_id != "")
     assert(seen_revision >= 0)
-    send_json({
+    var message: Dictionary = {
         "type": "request_snapshot",
         "match_id": match_id,
         "client_id": client_id,
         "seen_revision": seen_revision,
-        "supports_snapshot_current": true,
-    })
+        "supports_snapshot_current": request_id.is_empty(),
+    }
+    if not request_id.is_empty():
+        message["request_id"] = request_id
+    send_json(message)
 
 
 func send_json(message: Dictionary) -> void:

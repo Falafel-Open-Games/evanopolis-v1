@@ -72,7 +72,8 @@ var reconnect_generation: int = 0
 var reconnect_from_revision: int = 0
 var awaiting_reconnect_snapshot: bool = false
 var awaiting_stale_revision_snapshot: bool = false
-var awaiting_visibility_snapshot: bool = false
+var visibility_snapshot_sequence: int = 0
+var pending_visibility_snapshot_id: String = ""
 var reconnect_blocked: bool = false
 var snapshot_refresh_timer: Timer
 var active_dice_visual_event: Dictionary = {}
@@ -150,7 +151,6 @@ func _ready() -> void:
     add_child(background_music_player)
     if DisplayServer.get_name() != "headless":
         background_music_player.play()
-    _setup_web_visibility_listener()
     config = GameServerConfigScript.new()
     config.load_from_launch_context()
     print("Evanopolis client config: match=%s client=%s player_count=%d server=%s auto_join=%s debug_overlay=%s" % [
@@ -180,6 +180,7 @@ func _ready() -> void:
     _create_presentation_queue()
     _create_server_client()
     _create_snapshot_refresh_timer()
+    _setup_web_visibility_listener()
 
     player_pawn_layer.update_pawn_positions(tiles)
     board_camera_controller.focus_on_space(0, true)
@@ -503,26 +504,39 @@ func _set_web_page_hidden(is_hidden: bool) -> void:
     application_has_focus = not is_hidden
     application_is_paused = is_hidden
     _refresh_background_music_pause()
-    if was_hidden and not is_hidden:
+    if is_hidden:
+        pending_visibility_snapshot_id = ""
+        active_dice_visual_event.clear()
+        pending_delivery_events.clear()
+        pending_delivery_revision = 0
+        ready_delivery_toast = {}
+        toast_presenter.call("dismiss")
+        presentation_queue.cancel_and_resync_to_revision(view_model.revision)
+    elif was_hidden:
         _resync_after_visibility_return()
 
 
 func _resync_after_visibility_return() -> void:
-    active_dice_visual_event.clear()
-    presentation_queue.cancel_and_resync_to_revision(view_model.revision)
-    _apply_snapshot_to_presentation(true)
-    awaiting_visibility_snapshot = true
+    if not _can_request_snapshot():
+        return
+    visibility_snapshot_sequence += 1
+    pending_visibility_snapshot_id = str(visibility_snapshot_sequence)
     is_synchronizing = true
-    _request_authoritative_snapshot()
+    game_server_client.request_snapshot(
+        config.match_id, config.client_id, view_model.revision, pending_visibility_snapshot_id
+    )
+    _refresh_overlay()
+
+
+func _can_request_snapshot() -> bool:
+    return (
+        has_joined_once and connection_state == "connected" and client_status == "open"
+        and not web_page_is_hidden
+    )
 
 
 func _request_authoritative_snapshot() -> void:
-    if (
-        not has_joined_once
-        or connection_state != "connected"
-        or client_status != "open"
-        or presentation_queue.is_busy()
-    ):
+    if not _can_request_snapshot() or not pending_visibility_snapshot_id.is_empty() or presentation_queue.is_busy():
         return
     game_server_client.request_snapshot(config.match_id, config.client_id, view_model.revision)
 
@@ -556,6 +570,7 @@ func _on_server_connected() -> void:
 
 
 func _on_server_disconnected() -> void:
+    pending_visibility_snapshot_id = ""
     pending_delivery_events.clear()
     pending_delivery_revision = 0
     ready_delivery_toast = {}
@@ -581,6 +596,7 @@ func _on_server_protocol_error(reason: String) -> void:
 func _schedule_reconnect() -> void:
     if reconnect_blocked or connection_state == "reconnecting":
         return
+    pending_visibility_snapshot_id = ""
     connection_state = "reconnecting"
     has_sent_join = false
     reconnect_from_revision = view_model.revision
@@ -600,6 +616,7 @@ func _schedule_reconnect() -> void:
 
 
 func _on_resume_connection_pressed() -> void:
+    pending_visibility_snapshot_id = ""
     reconnect_blocked = false
     reconnect_attempt = 0
     reconnect_generation += 1
@@ -612,6 +629,7 @@ func _on_resume_connection_pressed() -> void:
 
 
 func _stop_reconnecting(next_state: String) -> void:
+    pending_visibility_snapshot_id = ""
     reconnect_blocked = true
     reconnect_generation += 1
     connection_state = next_state
@@ -670,6 +688,12 @@ func _on_server_message_received(message: Dictionary) -> void:
         _notify_web_shell("auth_expired")
         game_server_client.close()
         return
+    var waiting_for_visibility: bool = not pending_visibility_snapshot_id.is_empty()
+    if web_page_is_hidden or waiting_for_visibility:
+        if message_type in ["match_event", "snapshot_current"]:
+            return
+        if message_type == "command_rejected" and str(message.get("reason", "")) == "stale_revision":
+            return
     if message_type == "command_rejected" and str(message.get("reason", "")) == "stale_revision":
         view_model.apply_server_message(message)
         awaiting_stale_revision_snapshot = true
@@ -680,22 +704,26 @@ func _on_server_message_received(message: Dictionary) -> void:
         var confirmed_revision: int = int(message.get("revision", -1))
         if confirmed_revision != view_model.revision:
             return
-        awaiting_visibility_snapshot = false
         if awaiting_reconnect_snapshot:
-            awaiting_reconnect_snapshot = false
-            reconnect_attempt = 0
-            connection_state = "connected"
+            return
         is_synchronizing = false
         _refresh_overlay()
         return
-    if message_type == "match_snapshot" and awaiting_stale_revision_snapshot:
-        awaiting_stale_revision_snapshot = false
-        force_stale_revision_sync = true
-        view_model.last_error = ""
-    if message_type == "match_snapshot" and awaiting_visibility_snapshot:
-        awaiting_visibility_snapshot = false
-        force_stale_revision_sync = true
-        view_model.last_error = ""
+    if message_type == "match_snapshot":
+        var request_id: String = str(message.get("request_id", ""))
+        if request_id != pending_visibility_snapshot_id:
+            return
+        if waiting_for_visibility:
+            var requested_snapshot: Variant = message.get("snapshot")
+            if not requested_snapshot is Dictionary or int(requested_snapshot.get("revision", -1)) < view_model.revision:
+                return
+            pending_visibility_snapshot_id = ""
+            force_stale_revision_sync = true
+            view_model.last_error = ""
+        if awaiting_stale_revision_snapshot:
+            awaiting_stale_revision_snapshot = false
+            force_stale_revision_sync = true
+            view_model.last_error = ""
     if message_type == "match_snapshot" and awaiting_reconnect_snapshot:
         var incoming_snapshot: Dictionary = message.get("snapshot", {}) as Dictionary
         if int(incoming_snapshot.get("revision", 0)) < reconnect_from_revision:
@@ -705,6 +733,7 @@ func _on_server_message_received(message: Dictionary) -> void:
         awaiting_reconnect_snapshot = false
         reconnect_attempt = 0
         connection_state = "connected"
+        force_stale_revision_sync = true
         view_model.last_error = ""
     view_model.apply_server_message(message)
     if message_type == "join_accepted":
@@ -1130,7 +1159,7 @@ func _send_player_command_with_payload(command_type: String, payload: Dictionary
 
 
 func _apply_snapshot_to_presentation(force_immediate: bool) -> void:
-    if not view_model.has_snapshot():
+    if web_page_is_hidden or not pending_visibility_snapshot_id.is_empty() or not view_model.has_snapshot():
         return
 
     var snapshot_revision: int = int(view_model.snapshot.get("revision", 0))

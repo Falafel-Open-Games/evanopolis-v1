@@ -27,7 +27,7 @@ services:
       retries: 20
 
   auth:
-    image: ghcr.io/falafel-open-games/tabletop-auth:sha-74bd7a81d2602c15d691c7c28820d9ad87692484
+    image: ghcr.io/falafel-open-games/tabletop-auth:sha-56222b0e1aaacafe89bc19881d8e4c05bde69acf
     restart: unless-stopped
     depends_on:
       postgres:

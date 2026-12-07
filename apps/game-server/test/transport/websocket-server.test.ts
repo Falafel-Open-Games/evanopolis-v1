@@ -814,6 +814,23 @@ test("snapshot request privately refreshes a joined client without changing revi
       type: "request_snapshot",
       match_id,
       client_id: "client-b",
+      seen_revision: 3,
+      supports_snapshot_current: true,
+      request_id: "visibility-1"
+    }));
+    const visibility_snapshot = await waitForMessage(
+      client_b.messages,
+      "match_snapshot",
+      (message) => message.request_id === "visibility-1"
+    );
+    assert.equal(snapshotRevision(visibility_snapshot), 3);
+    assert.equal(snapshotLocalPlayer(visibility_snapshot), "player_2");
+    client_b.messages.length = 0;
+
+    client_b.socket.send(JSON.stringify({
+      type: "request_snapshot",
+      match_id,
+      client_id: "client-b",
       seen_revision: 2
     }));
     const refreshed_snapshot = await waitForMessage(
@@ -822,6 +839,7 @@ test("snapshot request privately refreshes a joined client without changing revi
       (message) => snapshotRevision(message) === 3
     );
     assert.equal(snapshotLocalPlayer(refreshed_snapshot), "player_2");
+    assert.equal(refreshed_snapshot.request_id, undefined);
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(countMessages(clients[0]!.messages, "match_snapshot"), 0);
     assert.equal(countMessages(clients[2]!.messages, "match_snapshot"), 0);
@@ -1886,7 +1904,7 @@ test("paid-room join requires auth api configuration after room hydration", asyn
   }
 });
 
-test("paid-room join enters the match after admission succeeds", async () => {
+test("disabled free play rejects a default join while paid admission still succeeds", async () => {
   let client: TestClient | undefined;
   const previous_rooms_api_url = process.env.EVANOPOLIS_ROOMS_API_URL;
   const previous_auth_api_url = process.env.EVANOPOLIS_AUTH_API_URL;
@@ -1936,11 +1954,22 @@ test("paid-room join enters the match after admission succeeds", async () => {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
 
+  const previous_free_play = process.env.EVANOPOLIS_ENABLE_FREE_PLAY;
+  process.env.EVANOPOLIS_ENABLE_FREE_PLAY = "0";
   try {
     const address = server.address() as AddressInfo;
     const url = `ws://127.0.0.1:${address.port}/match`;
     client = await openClient(url);
     await waitForMessage(client.messages, "connection_ready", () => true);
+
+    client.socket.send(JSON.stringify({
+      type: "join_match",
+      match_id: "free-demo",
+      client_id: "client-a"
+    }));
+    const rejected = await waitForMessage(client.messages, "command_rejected", () => true);
+    assert.equal(rejected.reason, "free_play_disabled");
+    assert.equal(persistence.matches.has("free-demo"), false);
 
     client.socket.send(
       JSON.stringify({
@@ -1995,6 +2024,11 @@ test("paid-room join enters the match after admission succeeds", async () => {
     client.socket.close();
   } finally {
     client?.socket.close();
+    if (previous_free_play === undefined) {
+      delete process.env.EVANOPOLIS_ENABLE_FREE_PLAY;
+    } else {
+      process.env.EVANOPOLIS_ENABLE_FREE_PLAY = previous_free_play;
+    }
     if (previous_rooms_api_url === undefined) {
       delete process.env.EVANOPOLIS_ROOMS_API_URL;
     } else {

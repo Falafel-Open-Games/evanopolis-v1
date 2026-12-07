@@ -1,5 +1,4 @@
 const LocalServerUrl = "ws://127.0.0.1:8788/match";
-const StagingServerUrl = "wss://evanopolis-v1-game-server-staging.fly.dev/match";
 const elements = {
   serverUrl: document.getElementById("server-url"),
   matchId: document.getElementById("match-id"),
@@ -81,10 +80,14 @@ function initializeForm() {
 }
 
 function defaultServerUrl() {
+  const configuredUrl = globalThis.EvanopolisConfig?.gameServerUrl;
+  if (configuredUrl) {
+    return configuredUrl;
+  }
   if (globalThis.location.hostname === "127.0.0.1" || globalThis.location.hostname === "localhost") {
     return LocalServerUrl;
   }
-  return StagingServerUrl;
+  return "";
 }
 
 function connect() {

@@ -95,13 +95,17 @@ if (activeMatchId !== "") {
 }
 
 function defaultServerUrl() {
+  const configuredUrl = globalThis.EvanopolisConfig?.gameServerUrl;
+  if (configuredUrl) {
+    return configuredUrl;
+  }
   if (["127.0.0.1", "localhost", ""].includes(window.location.hostname)) {
     return "ws://127.0.0.1:8788/match";
   }
   if (window.location.hostname === "evanopolis-wrapper-local.falafel.com.br") {
     return "wss://evanopolis-wrapper-local.falafel.com.br/match";
   }
-  return "wss://evanopolis-v1-game-server-staging.fly.dev/match";
+  return "";
 }
 
 function normalizedPlayerCount(value) {
