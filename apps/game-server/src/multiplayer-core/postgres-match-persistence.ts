@@ -1,9 +1,10 @@
 import { Pool } from "pg";
-import type {
-  MatchJournalEntry,
-  MatchPersistence,
-  PersistedMatch,
-  SettlementIndexPage
+import {
+  PersistedMatchFormatVersion,
+  type MatchJournalEntry,
+  type MatchPersistence,
+  type PersistedMatch,
+  type SettlementIndexPage
 } from "./match-persistence.js";
 
 export class PostgresMatchPersistence<State> implements MatchPersistence<State> {
@@ -24,6 +25,18 @@ export class PostgresMatchPersistence<State> implements MatchPersistence<State> 
       [match_id]
     );
     return result.rows[0]?.payload;
+  }
+
+  async loadActiveMatches(): Promise<readonly PersistedMatch<State>[]> {
+    await this.ensureInitialized();
+    const result = await this.pool.query<{ payload: PersistedMatch<State> }>(
+      `SELECT payload
+       FROM evanopolis_match_state
+       WHERE payload->>'phase' = 'active'
+         AND payload->'format_version' = to_jsonb($1::integer)`,
+      [PersistedMatchFormatVersion]
+    );
+    return result.rows.map((row) => row.payload);
   }
 
   async loadJournal(match_id: string): Promise<readonly MatchJournalEntry[]> {

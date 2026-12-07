@@ -403,7 +403,21 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
     turn_timers.clear();
   });
 
-  return server;
+  async function recoverActiveMatches(): Promise<void> {
+    const persistence = options.persistence;
+    if (persistence === undefined) {
+      return;
+    }
+    for (const persisted of await persistence.loadActiveMatches()) {
+      const match = registry.restore(persisted);
+      if (match.refreshTurnDeadline(Date.now(), turn_timeout_ms)) {
+        await persistence.save(match.persistedState());
+        scheduleTurnTimeout(match.match_id);
+      }
+    }
+  }
+
+  return Object.assign(server, { recoverActiveMatches });
 }
 
 function settlementMatchId(method: string | undefined, request_url: string | undefined): string | undefined {

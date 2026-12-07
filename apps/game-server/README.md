@@ -132,8 +132,9 @@ that the authenticated wallet has a verified payment for the room ticket amount.
 
 When `EVANOPOLIS_MATCH_DATABASE_URL` is set, the server persists each accepted
 join and gameplay transition to PostgreSQL before broadcasting it. A restarted
-server restores the match when a player reconnects. If the database write
-fails, the transition is rolled back and rejected with
+server recovers active matches before accepting connections and gives each
+current player a full turn timer, regardless of who reconnects. If a gameplay
+transition cannot be persisted, it is rolled back and rejected with
 `persistence_unavailable`; the server never broadcasts an uncommitted move.
 
 Finished settlement evidence is available to the external payout/audit system

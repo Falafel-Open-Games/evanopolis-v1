@@ -67,6 +67,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const port = Number.parseInt(process.env.PORT ?? `${DefaultPort}`, 10);
   const host = process.env.HOST ?? DefaultHost;
   const server = createHealthServer();
+  await server.recoverActiveMatches();
   server.listen(port, host, () => {
     console.log(`evanopolis-game-server listening on http://${host}:${port}`);
   });

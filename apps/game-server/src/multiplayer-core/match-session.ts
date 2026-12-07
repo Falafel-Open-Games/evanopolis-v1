@@ -63,8 +63,8 @@ export class MatchSession<State, Snapshot, Definition> {
     });
     session.restoreFrom(persisted, true);
     // A server outage is not a player disconnect: nobody can act while the
-    // authoritative process is unavailable. The next join starts a complete
-    // turn window without replaying or changing the restored game state.
+    // authoritative process is unavailable. Recovery starts a complete turn
+    // window without replaying or changing the restored game state.
     session.turn_deadline_at = null;
     return session;
   }

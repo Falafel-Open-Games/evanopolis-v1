@@ -27,6 +27,7 @@ export interface PersistedMatch<State> {
 
 export interface MatchPersistence<State> {
   load(match_id: string): Promise<PersistedMatch<State> | undefined>;
+  loadActiveMatches(): Promise<readonly PersistedMatch<State>[]>;
   loadJournal(match_id: string): Promise<readonly MatchJournalEntry[]>;
   listSettlements(after_cursor: string, limit: number): Promise<SettlementIndexPage>;
   save(match: PersistedMatch<State>, journal_entry?: MatchJournalEntry): Promise<void>;

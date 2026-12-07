@@ -8,12 +8,13 @@ import WebSocket from "ws";
 import { EvanopolisRulesAdapter } from "../../src/evanopolis-rules/evanopolis-rules-adapter.js";
 import type { EvanopolisMatchState } from "../../src/evanopolis-rules/evanopolis-state.js";
 import { parseEvanopolisJoinConfiguration } from "../../src/evanopolis-rules/room-options.js";
-import type {
-  MatchJournalEntry,
-  MatchPersistence,
-  PersistedMatch,
-  SettlementIndexItem,
-  SettlementIndexPage
+import {
+  PersistedMatchFormatVersion,
+  type MatchJournalEntry,
+  type MatchPersistence,
+  type PersistedMatch,
+  type SettlementIndexItem,
+  type SettlementIndexPage
 } from "../../src/multiplayer-core/match-persistence.js";
 import { createMatchWebSocketServer } from "../../src/multiplayer-core/websocket-server.js";
 import { createHealthServer } from "../../src/server.js";
@@ -42,6 +43,12 @@ class MemoryMatchPersistence<State> implements MatchPersistence<State> {
     }
     const match = this.matches.get(match_id);
     return match === undefined ? undefined : structuredClone(match);
+  }
+
+  async loadActiveMatches(): Promise<readonly PersistedMatch<State>[]> {
+    return structuredClone([...this.matches.values()].filter((match) =>
+      match.phase === "active" && match.format_version === PersistedMatchFormatVersion
+    ));
   }
 
   async loadJournal(match_id: string): Promise<readonly MatchJournalEntry[]> {
@@ -992,7 +999,7 @@ test("persisted match survives server restart and accepts the next command", asy
   }
 });
 
-test("server restart grants a fresh deadline without replaying the active turn", async () => {
+test("server restart restores a full turn and expires it without any client reconnecting", async () => {
   const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
   const match_id = "restart-expired-deadline";
   const turn_timeout_ms = 400;
@@ -1045,50 +1052,49 @@ test("server restart grants a fresh deadline without replaying the active turn",
   const wait_for_expiry_ms = Math.max(0, Date.parse(original_deadline) - Date.now() + 20);
   await new Promise((resolve) => setTimeout(resolve, wait_for_expiry_ms));
 
+  const before_restart = persistence.matches.get(match_id);
+  assert.ok(before_restart !== undefined);
+  const waiting_match = {
+    ...settlementApiMatch("restart-waiting-room", "active"),
+    phase: "waiting_for_players" as const
+  };
+  const finished_match = settlementApiMatch("restart-finished", "finished");
+  await persistence.save(waiting_match);
+  await persistence.save(finished_match);
+
   const second_server = createPersistentTestServer(persistence, turn_timeout_ms);
+  const restart_started_at = Date.now();
+  await second_server.recoverActiveMatches();
   second_server.listen(0, "127.0.0.1");
   await once(second_server, "listening");
-  let reconnected: TestClient | undefined;
   try {
     const address = second_server.address() as AddressInfo;
-    reconnected = await openClient(`ws://127.0.0.1:${address.port}/match`);
-    await waitForMessage(reconnected.messages, "connection_ready", () => true);
-    reconnected.socket.send(JSON.stringify({
-      type: "join_match",
-      match_id,
-      client_id: "client-b",
-      player_count: 2
-    }));
-    await waitForMessage(reconnected.messages, "join_accepted", () => true);
-    const restored = await waitForMessage(
-      reconnected.messages,
-      "match_snapshot",
-      (message) => snapshotRevision(message) === 3 && snapshotActivePlayer(message) === "player_1"
-    );
-    const restored_deadline = String(snapshotField(restored, "turn_deadline_at"));
-    assert.ok(Date.parse(restored_deadline) >= Date.now() + turn_timeout_ms - 100);
-    assert.notEqual(restored_deadline, original_deadline);
-    assert.equal(snapshotDiceTotal(restored) > 0, true);
-    assert.equal(persistence.matches.get(match_id)?.revision, 3);
+    const health = await fetch(`http://127.0.0.1:${address.port}/health`);
+    assert.equal(health.status, 200);
+    await health.text();
 
-    const timeout_event = await waitForMessage(
-      reconnected.messages,
-      "match_event",
-      (message) => message.revision === 4 && matchEventType(message) === "turn_timed_out"
-    );
-    assert.equal(matchEventField(timeout_event, "player_id"), "player_1");
-    const advanced = await waitForMessage(
-      reconnected.messages,
-      "match_snapshot",
-      (message) => snapshotRevision(message) === 4 && snapshotActivePlayer(message) === "player_2"
-    );
-    assert.deepEqual(snapshotAvailableActions(advanced), ["request_roll"]);
-    assert.equal(persistence.matches.get(match_id)?.revision, 4);
-  } finally {
-    if (reconnected !== undefined && !reconnected.is_closed) {
-      reconnected.socket.close();
-      await waitForClose(reconnected);
+    // The second process has had no WebSocket connections.
+    const restored = persistence.matches.get(match_id);
+    assert.ok(restored !== undefined && restored.turn_deadline_at !== null);
+    assert.ok(Date.parse(restored.turn_deadline_at) >= restart_started_at + turn_timeout_ms);
+    assert.notEqual(restored.turn_deadline_at, original_deadline);
+    assert.equal(restored.revision, before_restart.revision);
+    assert.deepEqual(restored.state, before_restart.state);
+    assert.ok(restored.players.every((player) => !player.connected));
+    assert.deepEqual(persistence.matches.get(waiting_match.match_id), waiting_match);
+    assert.deepEqual(persistence.matches.get(finished_match.match_id), finished_match);
+
+    const test_deadline = Date.parse(restored.turn_deadline_at) + 1_000;
+    while (persistence.matches.get(match_id)?.revision === restored.revision && Date.now() < test_deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
     }
+    const advanced = persistence.matches.get(match_id);
+    assert.equal(advanced?.revision, restored.revision + 1);
+    assert.equal(advanced.state.active_player_index, 1);
+    const timeout_entry = persistence.journals.get(match_id)?.at(-1);
+    assert.equal(timeout_entry?.actor_player_id, "player_1");
+    assert.ok(timeout_entry?.events.some((event) => event.type === "turn_timed_out"));
+  } finally {
     second_server.close();
     await once(second_server, "close");
   }
