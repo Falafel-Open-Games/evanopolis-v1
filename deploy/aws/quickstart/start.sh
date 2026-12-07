@@ -90,7 +90,7 @@ fi
 
 # The private auth image must already have been copied and loaded with
 # `docker load`. All other images are public and can be pulled anonymously.
-auth_image="ghcr.io/falafel-open-games/tabletop-auth:sha-74bd7a81d2602c15d691c7c28820d9ad87692484"
+auth_image="ghcr.io/falafel-open-games/tabletop-auth:sha-56222b0e1aaacafe89bc19881d8e4c05bde69acf"
 if ! docker image inspect "${auth_image}" >/dev/null 2>&1; then
     echo "Missing private tabletop-auth image. Copy its archive here and run:" >&2
     echo "  gzip -dc <tabletop-auth-release-archive.tar.gz> | docker load" >&2
