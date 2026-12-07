@@ -2,7 +2,7 @@
     root * /srv/web
     encode zstd gzip
 
-    @html path *.html /
+    @html path *.html / /runtime-config.js
     header @html Cache-Control "no-cache"
 
     @godotEngine path /game/index.js /game/index.wasm

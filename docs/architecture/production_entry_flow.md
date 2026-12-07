@@ -113,12 +113,10 @@ Wrapper calls:
 
 ## Contract Configuration
 
-Current Arbitrum Sepolia defaults:
-
-- Chain id: `421614`
-- EVA token: `0x422d3188537b3226c9a3cd47647d363fc5e0d727`
-- PaymentHandler: `0x666711a0e1b300d3ba0e5d9579974ebaf28fecdb`
-- PaymentOnlyGameAdapter: `0x6863896de06241853470205f2df5d6a76f491fe1`
+The browser reads the chain ID, EVA token, PaymentHandler, and
+PaymentOnlyGameAdapter from the payment section of its public
+`runtime-config.js`. The auth service uses the same chain and adapter. Arbitrum
+Sepolia (chain ID `421614`) can be explicitly configured for testing.
 
 The wrapper uses:
 

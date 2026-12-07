@@ -24,23 +24,31 @@ const config = {
 };
 
 function defaultServerUrl() {
+  const configuredUrl = globalThis.EvanopolisConfig?.gameServerUrl;
+  if (configuredUrl) {
+    return configuredUrl;
+  }
   if (isLocalHost) {
     return "ws://127.0.0.1:8788/match";
   }
   if (window.location.hostname === "evanopolis-wrapper-local.falafel.com.br") {
     return "wss://evanopolis-wrapper-local.falafel.com.br/match";
   }
-  return "wss://evanopolis-v1-game-server-staging.fly.dev/match";
+  return "";
 }
 
 function defaultAuthApiUrl() {
+  const configuredUrl = globalThis.EvanopolisConfig?.authApiUrl;
+  if (configuredUrl) {
+    return configuredUrl;
+  }
   if (isLocalHost) {
     return "http://127.0.0.1:3000";
   }
   if (window.location.hostname === "evanopolis-wrapper-local.falafel.com.br") {
     return "https://tabletop-demo-auth.falafel.com.br";
   }
-  return "https://tabletop-auth.fly.dev";
+  return "";
 }
 
 function generatedClientId() {

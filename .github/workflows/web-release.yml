@@ -17,6 +17,7 @@ on:
       - scripts/test/verify-release-deployment.test.mjs
       - deploy/aws/quickstart/compose.yaml
       - deploy/aws/quickstart/start.sh
+      - deploy/aws/quickstart/write-web-config.sh
   push:
     tags:
       - "v*"
