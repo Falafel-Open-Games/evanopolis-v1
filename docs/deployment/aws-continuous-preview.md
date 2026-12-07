@@ -44,7 +44,7 @@ For each push to `main`, the workflow:
 3. waits for matching immutable Rooms API and Game Server images;
 4. verifies artifact checksums on EC2;
 5. saves the current web directory and release variables;
-6. recreates only Rooms API, Game Server, and Caddy;
+6. generates the public browser configuration and recreates auth, Rooms API, Game Server, and Caddy;
 7. checks auth, rooms, game, the paid entry page, and the free entry page;
 8. restores the prior web directory and release configuration if activation
    fails.
@@ -54,12 +54,16 @@ same time. The previous web directory remains beside the active `web` directory
 as an operator-visible rollback artifact. The deploy script retains the five
 newest web backups and removes uploaded revision directories older than 14 days.
 
-## Operational limitation
+## Restart and configuration behavior
 
-Game Server state is in memory. Recreating that container ends active matches.
-The official URLs are a continuous preview environment, so merges should be
-scheduled with that interruption in mind. A production environment should use
-a manual approval window until match persistence exists.
+The Game Server uses PostgreSQL persistence. A same-version restart recovers
+active matches before the server starts accepting connections and grants the
+current player a full turn. Active matches from a previous persistence format
+cannot resume.
+
+The browser loads `runtime-config.js`, generated from the preview's public
+service domains, chain ID and three payment contract addresses. The preview
+uses explicitly configured Arbitrum Sepolia contracts.
 
 ## Manual dispatch and diagnosis
 

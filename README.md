@@ -3,6 +3,14 @@
 Evanopolis V1 is a Godot board-game client plus a new TypeScript
 server-authoritative match loop.
 
+## V1 release and handoff
+
+RC5 is the final planned release candidate for the contracted V1 delivery.
+See the [RC5 release notes and handoff](docs/delivery/operator-handoff.md#rc5-release-notes)
+for software behavior, configuration and compatibility, and
+[issue #63](https://github.com/Falafel-Open-Games/evanopolis-v1/issues/63) for
+implementation and verification.
+
 ## Apps
 
 - `godot/`: Godot client, board presentation, dice, pawns, and visual review
@@ -56,11 +64,8 @@ Use it with the local server URL:
 ws://127.0.0.1:8788/match
 ```
 
-When the debug page is served from GitHub Pages, it defaults to:
-
-```text
-wss://evanopolis-v1-game-server-staging.fly.dev/match
-```
+For a remotely hosted wrapper, supply `server_url` or configure
+`gameServerUrl` in the public `runtime-config.js`.
 
 Architecture notes:
 - [`docs/architecture/production_entry_flow.md`](docs/architecture/production_entry_flow.md)
@@ -77,20 +82,16 @@ Architecture notes:
 
 Asset credits and licenses: [`docs/CREDITS.md`](docs/CREDITS.md)
 
-Deployment notes:
-- [`docs/delivery/v1-delivery-dashboard.md`](docs/delivery/v1-delivery-dashboard.md) — canonical V1 progress and remaining work
-- [`deploy/fly/game-server/README.md`](deploy/fly/game-server/README.md)
-- [`deploy/fly/rooms-api/README.md`](deploy/fly/rooms-api/README.md)
-- [`docs/deployment/staging-paid-flow.md`](docs/deployment/staging-paid-flow.md)
-- [`docs/delivery/operator-handoff.md`](docs/delivery/operator-handoff.md)
-- [`docs/delivery/release-manifest.template.yaml`](docs/delivery/release-manifest.template.yaml)
-- [`docs/delivery/2026-09-25-release-candidate-validation.md`](docs/delivery/2026-09-25-release-candidate-validation.md)
+Deployment references:
 
-On pushes to `main`, GitHub Actions:
-- tests the TypeScript game server
-- publishes `ghcr.io/falafel-open-games/evanopolis-v1-game-server`
-- deploys the staging Fly app when the `FLY_API_TOKEN` repository secret is set
-- tests, publishes, and deploys the Rooms API staging app
+- [V1 operator handoff](docs/delivery/operator-handoff.md)
+- [Release manifest template](docs/delivery/release-manifest.template.yaml)
+- [RC4 delivery dashboard](docs/delivery/v1-delivery-dashboard.md) (historical)
+- [AWS Preview workflow](docs/deployment/aws-continuous-preview.md)
+
+The Game Server and Rooms API workflows publish commit-tagged images. The
+AWS Preview workflow deploys matching server images and the web bundle from
+`main`.
 
 ## Rooms API Development
 
