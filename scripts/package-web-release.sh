@@ -21,6 +21,12 @@ if [[ ! "${source_revision}" =~ ^[0-9a-fA-F]{40}$ ]]; then
     echo "source revision must be a full 40-character commit ID" >&2
     exit 2
 fi
+# Keep the web archive stable while giving static servers a usable file mtime.
+if ! source_timestamp="$(git show -s --format=%ct "${source_revision}")" \
+    || [[ ! "${source_timestamp}" =~ ^[1-9][0-9]*$ ]]; then
+    echo "could not determine a positive commit timestamp for ${source_revision}" >&2
+    exit 2
+fi
 
 required_files=(
     "index.html"
@@ -68,7 +74,7 @@ consumer_archive_path="${output_dir}/${consumer_archive_name}"
 
 tar \
     --sort=name \
-    --mtime='UTC 1970-01-01' \
+    --mtime="@${source_timestamp}" \
     --owner=0 \
     --group=0 \
     --numeric-owner \
