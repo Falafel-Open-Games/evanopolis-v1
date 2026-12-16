@@ -20,6 +20,7 @@ interface ClientSession {
   seat_client_id: string;
   match_id: string | null;
   is_takeover_replaced: boolean;
+  awaiting_pong: boolean;
 }
 
 type IncomingMessage = {
@@ -76,6 +77,7 @@ export interface MatchWebSocketServerOptions<State, Snapshot, Definition> {
   readonly should_log_events?: boolean | undefined;
   readonly persistence?: MatchPersistence<State> | undefined;
   readonly turn_timeout_ms?: number | undefined;
+  readonly heartbeat_interval_ms?: number | undefined;
   readonly settlement_api_token?: string | undefined;
   readonly build_settlement_evidence?: (
     persisted: PersistedMatch<State>
@@ -83,6 +85,7 @@ export interface MatchWebSocketServerOptions<State, Snapshot, Definition> {
 }
 
 let next_connection_index = 1;
+const default_heartbeat_interval_ms = 30_000;
 
 export function createMatchWebSocketServer<State, Snapshot, Definition>(
   options: MatchWebSocketServerOptions<State, Snapshot, Definition>
@@ -243,6 +246,25 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
   const match_operations = new Map<string, Promise<void>>();
   const turn_timers = new Map<string, NodeJS.Timeout>();
   const turn_timeout_ms = options.turn_timeout_ms ?? 90_000;
+  let heartbeat_timer: NodeJS.Timeout | undefined;
+
+  server.on("listening", () => {
+    heartbeat_timer = setInterval(() => {
+      for (const session of sessions) {
+        const { socket } = session;
+        if (socket.readyState !== socket.OPEN) {
+          continue;
+        }
+        if (session.awaiting_pong) {
+          socket.terminate();
+          continue;
+        }
+        session.awaiting_pong = true;
+        socket.ping();
+      }
+    }, options.heartbeat_interval_ms ?? default_heartbeat_interval_ms);
+    heartbeat_timer.unref();
+  });
 
   const enqueueMatchOperation = (match_id: string, task: () => Promise<void>): void => {
     const operation_key = `match:${match_id}`;
@@ -327,10 +349,15 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
       client_id: "",
       seat_client_id: "",
       match_id: null,
-      is_takeover_replaced: false
+      is_takeover_replaced: false,
+      awaiting_pong: false
     };
     next_connection_index += 1;
     sessions.add(session);
+
+    socket.on("pong", () => {
+      session.awaiting_pong = false;
+    });
 
     sendJson(socket, {
       type: "connection_ready",
@@ -397,6 +424,7 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
   });
 
   server.on("close", () => {
+    clearInterval(heartbeat_timer);
     for (const timer of turn_timers.values()) {
       clearTimeout(timer);
     }
