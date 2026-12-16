@@ -100,6 +100,44 @@ class MemoryMatchPersistence<State> implements MatchPersistence<State> {
   }
 }
 
+test("WebSocket heartbeat keeps responsive clients and terminates a client that misses pong", async () => {
+  const server = createMatchWebSocketServer({
+    service_name: "evanopolis-game-server",
+    build_version: "test",
+    default_player_count: 2,
+    rules: new EvanopolisRulesAdapter(),
+    parse_join_configuration: () => ({ player_count: 2 }),
+    heartbeat_interval_ms: 100,
+    should_log_events: false
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  const url = `ws://127.0.0.1:${address.port}/match`;
+  const responsive = new WebSocket(url);
+  const silent = new WebSocket(url, { autoPong: false });
+  const signal = AbortSignal.timeout(5_000);
+
+  try {
+    await Promise.all([once(responsive, "open", { signal }), once(silent, "open", { signal })]);
+    const silent_closed = once(silent, "close", { signal });
+    const next_responsive_ping = once(responsive, "ping", { signal });
+    await Promise.all([once(silent, "ping", { signal }), next_responsive_ping]);
+
+    const [[close_code]] = await Promise.all([
+      silent_closed,
+      once(responsive, "ping", { signal })
+    ]);
+    assert.equal(close_code, 1006);
+    assert.equal(responsive.readyState, WebSocket.OPEN);
+  } finally {
+    responsive.terminate();
+    silent.terminate();
+    server.close();
+    await once(server, "close");
+  }
+});
+
 test("connected active player is advanced when the turn deadline expires", async () => {
   const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
   const server = createMatchWebSocketServer({
