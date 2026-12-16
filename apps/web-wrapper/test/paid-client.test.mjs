@@ -23,7 +23,8 @@ function paidPage({ payloadState = "ready", selectedWallet = walletAddress } = {
   if (payloadState !== "missing") {
     const payload = {
       authToken: `header.${tokenClaims}.signature`,
-      authApiUrl: "https://auth.example.test",
+      authApiUrl: "https://old-auth.example.test",
+      roomsApiUrl: "https://old-rooms.example.test",
       expectedChainId: 421614,
       wallet: { address: walletAddress },
       room: { gameId: "paid-room" },
@@ -106,6 +107,7 @@ function paidPage({ payloadState = "ready", selectedWallet = walletAddress } = {
       addEventListener() {},
       getElementById: element,
     },
+    EvanopolisConfig: { authApiUrl: "https://auth.example.test/" },
     window, fetch, URL, URLSearchParams, Date, Number, Math, JSON,
   }, { filename: fileURLToPath(new URL("../paid-client.js", import.meta.url)) });
 
@@ -176,6 +178,9 @@ test("expired paid launch renews the same wallet session", async () => {
   await new Promise(setImmediate);
   await page.element("paid-reconnect-button").listeners.get("click")();
   assert.equal(page.reloadCount, 1);
+  assert.ok(page.calls.includes("https://auth.example.test/auth/challenge"));
+  assert.ok(page.calls.includes("https://auth.example.test/auth/verify"));
+  assert.equal(new URL(page.element("paid-reconnect-room-link").href).search, "?game_id=paid-room");
   assert.equal(JSON.parse(page.stored.get("paid-key")).authToken, "new-token");
 });
 

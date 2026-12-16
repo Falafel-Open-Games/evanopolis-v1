@@ -73,9 +73,59 @@ test("AWS-generated settings supply the deployed endpoints and payment contracts
   }), /PAYMENT_HANDLER_ADDRESS must be a nonzero contract address/);
 });
 
-test("room entry accepts explicit endpoints and carries the game server into paid launch", () => {
-  assert.match(source, /pageParams\.get\("rooms_api_url"\) \|\| defaultRoomsApiUrl\(\)/);
-  assert.match(source, /pageParams\.get\("auth_api_url"\) \|\| defaultAuthApiUrl\(\)/);
-  assert.match(source, /const serverUrl = pageParams\.get\("server_url"\) \|\| defaultGameServerUrl\(\)/);
-  assert.match(source, /launchParams\.set\("server_url", serverUrl\)/);
+test("legacy invites keep room and referral data while endpoints come from runtime config", () => {
+  const location = new URL(
+    "https://play.example.test/room-entry.html?game_id=paid-room&auth_api_url=https://other.example.test"
+    + "&rooms_api_url=https://other.example.test&server_url=wss://other.example.test/match"
+    + "&chain_id=1&referrer=affiliate#details",
+  );
+  const context = {
+    URLSearchParams,
+    EvanopolisConfig: {
+      roomsApiUrl: "https://rooms.example.test/",
+      authApiUrl: "https://auth.example.test/",
+      gameServerUrl: "wss://game.example.test/match",
+      payment: { chainId: "421614" },
+    },
+    window: {
+      location,
+      history: { replaceState: (_state, _title, url) => { location.href = new URL(url, location); } },
+    },
+    activeRoom: null,
+    affiliateReferrer: "affiliate",
+    normalizedAffiliateAddress: () => null,
+    entryMode: "join_room",
+    entryLanguage: () => "en",
+  };
+  const entryDefaults = source.slice(
+    source.indexOf("function defaultRoomsApiUrl()"),
+    source.indexOf("function normalizedPlayerCount("),
+  );
+  const invite = source.slice(
+    source.indexOf("function buildInviteUrl("),
+    source.indexOf("function normalizedAffiliateAddress("),
+  );
+  const paidLaunchAndNavigation = source.slice(
+    source.indexOf("function buildPaidLaunchUrl("),
+    source.indexOf("function assertExpectedChainId("),
+  );
+  runInNewContext(`
+    const LocalTunnelHostname = "unused.example.test";
+    const paymentConfig = EvanopolisConfig.payment;
+    const pageParams = new URLSearchParams(window.location.search);
+    ${entryDefaults}${invite}${paidLaunchAndNavigation}
+  `, context);
+
+  assert.doesNotMatch(source, /pageParams\.(?:get|has)\("(?:rooms_api_url|auth_api_url|server_url|chain_id)"\)/);
+  assert.equal(context.normalizedBaseUrl(), "https://rooms.example.test");
+  assert.equal(context.normalizedAuthBaseUrl(), "https://auth.example.test");
+  assert.equal(context.expectedChainId(), "421614");
+  assert.equal(new URL(context.buildInviteUrl("paid-room")).search, "?game_id=paid-room&referrer=affiliate");
+
+  const launch = new URL(context.buildPaidLaunchUrl("key", { game_id: "paid-room", player_count: 3 }), location);
+  assert.equal(launch.searchParams.get("server_url"), "wss://game.example.test/match");
+
+  context.writeRoomParams("paid-room");
+  assert.equal(location.search, "?game_id=paid-room&referrer=affiliate");
+  assert.equal(location.hash, "#details");
 });
