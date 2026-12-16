@@ -214,10 +214,24 @@ jobs:
           grep -Fq 'authApiUrl: "https://auth.evanopolis.evervaluecoin.com"' <<<"${runtime_config}"
           grep -Fq 'gameServerUrl: "wss://game.evanopolis.evervaluecoin.com/match"' <<<"${runtime_config}"
           curl -fsSI https://play.evanopolis.evervaluecoin.com/free-entry.html | grep -Fiq 'cache-control: no-cache'
-          curl -fsS --compressed --dump-header /tmp/game-wasm-headers \
-            --output /dev/null https://play.evanopolis.evervaluecoin.com/game/index.wasm
+          wasm_url="https://play.evanopolis.evervaluecoin.com/game/index.wasm"
+          wasm_response="$(curl -fsS --compressed --dump-header /tmp/game-wasm-headers \
+            --output /dev/null --write-out '%{http_code} %{size_download}' "${wasm_url}")"
+          read -r wasm_status wasm_bytes <<<"${wasm_response}"
+          [[ "${wasm_status}" == 200 && "${wasm_bytes}" -gt 0 ]]
           grep -Eiq '^content-encoding: (zstd|gzip)' /tmp/game-wasm-headers
           grep -Fiq 'cache-control: public, max-age=0, must-revalidate' /tmp/game-wasm-headers
+          wasm_etag="$(sed -nE 's/^etag:[[:blank:]]*([^[:space:]]+)[[:space:]]*$/\1/Ip' /tmp/game-wasm-headers)"
+          [[ -n "${wasm_etag}" ]]
+          revalidated="$(curl -fsS --compressed --header "If-None-Match: ${wasm_etag}" \
+            --output /dev/null --write-out '%{http_code} %{size_download}' "${wasm_url}")"
+          [[ "${revalidated}" == "304 0" ]]
+          stale_response="$(curl -fsS --compressed --header 'If-None-Match: "aws-preview-stale-wasm"' \
+            --output /dev/null --write-out '%{http_code} %{size_download}' "${wasm_url}")"
+          read -r stale_status stale_bytes <<<"${stale_response}"
+          [[ "${stale_status}" == 200 && "${stale_bytes}" -gt 0 ]]
+          printf 'WASM initial transfer: %s bytes; revalidation: %s; stale validator: %s\n' \
+            "${wasm_bytes}" "${revalidated}" "${stale_response}"
           curl -fsS https://auth.evanopolis.evervaluecoin.com/health
           curl -fsS https://rooms.evanopolis.evervaluecoin.com/healthz
           curl -fsS https://game.evanopolis.evervaluecoin.com/health | grep -Fq "\"version\":\"${build_version}\""
