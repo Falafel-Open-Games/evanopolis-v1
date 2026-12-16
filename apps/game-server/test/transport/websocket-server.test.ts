@@ -36,6 +36,7 @@ class MemoryMatchPersistence<State> implements MatchPersistence<State> {
   readonly settlements: SettlementIndexItem[] = [];
   fail_load = false;
   fail_revision: number | undefined;
+  fail_next_timeout_save = false;
 
   async load(match_id: string): Promise<PersistedMatch<State> | undefined> {
     if (this.fail_load) {
@@ -72,6 +73,10 @@ class MemoryMatchPersistence<State> implements MatchPersistence<State> {
   }
 
   async save(match: PersistedMatch<State>, journal_entry?: MatchJournalEntry): Promise<void> {
+    if (this.fail_next_timeout_save && journal_entry?.source === "turn_timeout") {
+      this.fail_next_timeout_save = false;
+      throw new Error("simulated transient timeout persistence failure");
+    }
     if (match.revision === this.fail_revision) {
       throw new Error("simulated persistence failure");
     }
@@ -179,6 +184,43 @@ test("connected active player is advanced when the turn deadline expires", async
     if (!player_two.is_closed) {
       player_two.socket.close();
     }
+    server.close();
+    await once(server, "close");
+  }
+});
+
+test("turn timeout retries a transient persistence failure without client activity", async () => {
+  const persistence = new MemoryMatchPersistence<EvanopolisMatchState>();
+  persistence.fail_next_timeout_save = true;
+  const server = createPersistentTestServer(persistence, 250);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address() as AddressInfo;
+  const url = `ws://127.0.0.1:${address.port}/match`;
+  const player_one = await openClient(url);
+  const player_two = await openClient(url);
+
+  try {
+    const match_id = "turn-timeout-retry";
+    player_one.socket.send(JSON.stringify({ type: "join_match", match_id, client_id: "client-a" }));
+    await waitForMessage(player_one.messages, "join_accepted", () => true);
+    player_two.socket.send(JSON.stringify({ type: "join_match", match_id, client_id: "client-b" }));
+    const active = await waitForMessage(
+      player_two.messages, "match_snapshot", (message) => snapshotPhase(message) === "active"
+    );
+    assert.equal(snapshotActivePlayer(active), "player_1");
+
+    const advanced = await waitForMessage(
+      player_two.messages, "match_snapshot", (message) => snapshotActivePlayer(message) === "player_2", 5_000
+    );
+    assert.equal(persistence.fail_next_timeout_save, false);
+    assert.equal(snapshotRevision(advanced), snapshotRevision(active) + 1);
+    const timeout_entries = persistence.journals.get(match_id)?.filter((entry) => entry.source === "turn_timeout");
+    assert.equal(timeout_entries?.length, 1);
+    assert.equal(timeout_entries?.[0]?.actor_player_id, "player_1");
+  } finally {
+    player_one.socket.close();
+    player_two.socket.close();
     server.close();
     await once(server, "close");
   }
@@ -2932,10 +2974,11 @@ function countMessages(messages: ReceivedMessage[], type: string): number {
 async function waitForMessage(
   messages: ReceivedMessage[],
   type: string,
-  predicate: (message: ReceivedMessage) => boolean
+  predicate: (message: ReceivedMessage) => boolean,
+  timeout_ms = 1_000
 ): Promise<ReceivedMessage> {
   const started_at = Date.now();
-  while (Date.now() - started_at < 1000) {
+  while (Date.now() - started_at < timeout_ms) {
     const message = messages.find((candidate) => candidate.type === type && predicate(candidate));
     if (message !== undefined) {
       return message;

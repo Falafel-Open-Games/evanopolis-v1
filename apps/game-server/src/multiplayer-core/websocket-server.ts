@@ -83,6 +83,7 @@ export interface MatchWebSocketServerOptions<State, Snapshot, Definition> {
 }
 
 let next_connection_index = 1;
+const turn_timeout_retry_delay_ms = 1_000;
 
 export function createMatchWebSocketServer<State, Snapshot, Definition>(
   options: MatchWebSocketServerOptions<State, Snapshot, Definition>
@@ -261,7 +262,7 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
     });
   };
 
-  const scheduleTurnTimeout = (match_id: string): void => {
+  const scheduleTurnTimeout = (match_id: string, minimum_delay_ms = 0): void => {
     const previous_timer = turn_timers.get(match_id);
     if (previous_timer !== undefined) {
       clearTimeout(previous_timer);
@@ -272,7 +273,7 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
     if (match === undefined || deadline === null) {
       return;
     }
-    const delay_ms = Math.max(0, Date.parse(deadline) - Date.now());
+    const delay_ms = Math.max(minimum_delay_ms, Date.parse(deadline) - Date.now());
     const timer = setTimeout(() => {
       turn_timers.delete(match_id);
       enqueueMatchOperation(match_id, async () => {
@@ -287,14 +288,16 @@ export function createMatchWebSocketServer<State, Snapshot, Definition>(
           scheduleTurnTimeout(match_id);
           return;
         }
-        await saveMatchOrRestore(
-          options.persistence,
-          current_match,
-          previous_state,
-          buildJournalEntry(current_match, options.build_version, "turn_timeout", actor_player_id, {
-            type: "turn_timeout"
-          }, result.events)
+        const journal_entry = buildJournalEntry(
+          current_match, options.build_version, "turn_timeout", actor_player_id,
+          { type: "turn_timeout" }, result.events
         );
+        try {
+          await saveMatchOrRestore(options.persistence, current_match, previous_state, journal_entry);
+        } catch (error: unknown) {
+          scheduleTurnTimeout(match_id, turn_timeout_retry_delay_ms);
+          throw error;
+        }
         logServerEvent("turn timed out", {
           match_id,
           revision: current_match.getRevision(),
