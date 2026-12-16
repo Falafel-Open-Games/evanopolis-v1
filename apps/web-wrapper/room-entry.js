@@ -12,9 +12,6 @@ const inviteModePanel = document.getElementById("invite-mode-panel");
 const roomDetailsSummary = document.getElementById("room-details-summary");
 const roomDetailsCopy = document.getElementById("room-details-copy");
 const createAnotherRoomButton = document.getElementById("create-another-room-button");
-const roomsApiUrlInput = document.getElementById("rooms-api-url-input");
-const authApiUrlInput = document.getElementById("auth-api-url-input");
-const expectedChainIdInput = document.getElementById("expected-chain-id-input");
 const connectWalletButton = document.getElementById("connect-wallet-button");
 const authStatus = document.getElementById("auth-status");
 const walletAddress = document.getElementById("wallet-address");
@@ -205,9 +202,6 @@ class PaymentRequestError extends Error {
   }
 }
 
-roomsApiUrlInput.value = pageParams.get("rooms_api_url") || defaultRoomsApiUrl();
-authApiUrlInput.value = pageParams.get("auth_api_url") || defaultAuthApiUrl();
-expectedChainIdInput.value = pageParams.get("chain_id") || String(paymentConfig?.chainId ?? (isLocalBrowserHost() ? "421614" : ""));
 displayNameInput.value = pageParams.get("display_name") || "";
 playerCountSelect.value = normalizedPlayerCount(pageParams.get("player_count"));
 entryFeeTierSelect.value = normalizedEntryFeeTier(pageParams.get("entry_fee_tier"));
@@ -283,7 +277,6 @@ openPaidClientButton.addEventListener("click", () => {
     showPaidLaunchStatus(error.message, "error");
   });
 });
-paymentTxHashInput.addEventListener("change", persistPaymentDraft);
 createRoomForm.addEventListener("submit", (event) => {
   handleCreateRoom(event).catch((error) => {
     showStatus(error.message, "error");
@@ -296,9 +289,6 @@ copyInviteButton.addEventListener("click", () => {
 });
 inviteLink.addEventListener("focus", selectInviteLink);
 inviteLink.addEventListener("click", selectInviteLink);
-roomsApiUrlInput.addEventListener("change", persistRoomsApiUrl);
-authApiUrlInput.addEventListener("change", persistAuthParams);
-expectedChainIdInput.addEventListener("change", persistAuthParams);
 installWalletChangeHandlers();
 renderAuthSession();
 renderEntryMode();
@@ -400,7 +390,6 @@ function startWalletConnection() {
 }
 
 async function connectWallet() {
-  persistAuthParams();
   const provider = getEthereumProvider();
 
   showAuthStatus(t("Connecting wallet..."));
@@ -462,8 +451,6 @@ async function connectWallet() {
 
 async function handleCreateRoom(event) {
   event.preventDefault();
-  persistRoomsApiUrl();
-  persistAuthParams();
 
   if (!hasUsableAuthSession()) {
     showStatus(t("Connect wallet before creating a room."), "error");
@@ -507,7 +494,6 @@ async function handleCreateRoom(event) {
 }
 
 async function lookupRoom(gameId) {
-  persistRoomsApiUrl();
   showStatus(t("Looking up invite..."));
 
   const response = await fetch(`${normalizedBaseUrl()}/v0/rooms/${encodeURIComponent(gameId)}`, {
@@ -1324,12 +1310,6 @@ function paymentErrorMessage(status, body, action) {
 function buildInviteUrl(gameId) {
   const inviteParams = new URLSearchParams();
   inviteParams.set("game_id", gameId);
-  inviteParams.set("rooms_api_url", normalizedBaseUrl());
-  inviteParams.set("auth_api_url", normalizedAuthBaseUrl());
-  inviteParams.set("chain_id", expectedChainId());
-  if (pageParams.has("server_url")) {
-    inviteParams.set("server_url", pageParams.get("server_url"));
-  }
   const creatorReferrer = normalizedAffiliateAddress(
     activeRoom?.creator_referrer_address ?? activeRoom?.created_by
   );
@@ -1372,7 +1352,7 @@ function buildPaidLaunchUrl(payloadKey, room) {
   launchParams.set("mode", "paid_room");
   launchParams.set("match_id", room.game_id);
   launchParams.set("player_count", String(room.player_count));
-  const serverUrl = pageParams.get("server_url") || defaultGameServerUrl();
+  const serverUrl = defaultGameServerUrl();
   if (serverUrl === "") {
     throw new Error(t("The game server URL is not configured."));
   }
@@ -1412,38 +1392,23 @@ function writeRoomParams(gameId) {
   } else {
     nextParams.delete("view");
   }
-  nextParams.set("rooms_api_url", normalizedBaseUrl());
-  nextParams.set("auth_api_url", normalizedAuthBaseUrl());
-  nextParams.set("chain_id", expectedChainId());
-  const nextUrl = `${window.location.pathname}?${nextParams.toString()}${window.location.hash}`;
-  window.history.replaceState(null, "", nextUrl);
-}
-
-function persistRoomsApiUrl() {
-  const nextParams = new URLSearchParams(window.location.search);
-  nextParams.set("rooms_api_url", normalizedBaseUrl());
-  const nextUrl = `${window.location.pathname}?${nextParams.toString()}${window.location.hash}`;
-  window.history.replaceState(null, "", nextUrl);
-}
-
-function persistAuthParams() {
-  const nextParams = new URLSearchParams(window.location.search);
-  nextParams.set("auth_api_url", normalizedAuthBaseUrl());
-  nextParams.set("chain_id", expectedChainId());
+  for (const key of ["rooms_api_url", "auth_api_url", "chain_id", "server_url"]) {
+    nextParams.delete(key);
+  }
   const nextUrl = `${window.location.pathname}?${nextParams.toString()}${window.location.hash}`;
   window.history.replaceState(null, "", nextUrl);
 }
 
 function normalizedBaseUrl() {
-  return roomsApiUrlInput.value.trim().replace(/\/+$/, "");
+  return defaultRoomsApiUrl().trim().replace(/\/+$/, "");
 }
 
 function normalizedAuthBaseUrl() {
-  return authApiUrlInput.value.trim().replace(/\/+$/, "");
+  return defaultAuthApiUrl().trim().replace(/\/+$/, "");
 }
 
 function expectedChainId() {
-  return expectedChainIdInput.value.trim();
+  return String(paymentConfig?.chainId ?? (isLocalBrowserHost() ? "421614" : "")).trim();
 }
 
 function assertExpectedChainId() {

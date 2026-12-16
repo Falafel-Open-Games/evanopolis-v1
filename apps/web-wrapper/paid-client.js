@@ -106,12 +106,6 @@ function showPaidReconnect(state) {
   const roomId = payload?.room?.gameId || config.match_id;
   const roomUrl = new URL("./room-entry.html", window.location.href);
   roomUrl.searchParams.set("game_id", roomId);
-  if (typeof payload?.roomsApiUrl === "string") {
-    roomUrl.searchParams.set("rooms_api_url", payload.roomsApiUrl);
-  }
-  if (typeof payload?.authApiUrl === "string") {
-    roomUrl.searchParams.set("auth_api_url", payload.authApiUrl);
-  }
   paidReconnectRoomLink.href = roomUrl.toString();
   paidReconnectButton.hidden = state !== "expired";
   paidReconnectStatus.textContent = state === "expired"
@@ -133,6 +127,10 @@ async function reconnectWallet() {
 
   paidReconnectButton.disabled = true;
   try {
+    const authApiUrl = defaultAuthApiUrl().trim().replace(/\/+$/, "");
+    if (authApiUrl === "") {
+      throw new Error("The auth API URL is not configured.");
+    }
     const provider = window.ethereum;
     if (provider === undefined) {
       throw new Error("Open this page in a wallet-enabled browser.");
@@ -150,9 +148,6 @@ async function reconnectWallet() {
       await provider.request({ method: "wallet_switchEthereumChain", params: [{ chainId: `0x${chainId.toString(16)}` }] });
     }
 
-    const authApiUrl = typeof payload.authApiUrl === "string" && payload.authApiUrl !== ""
-      ? payload.authApiUrl
-      : defaultAuthApiUrl();
     paidReconnectStatus.textContent = "Requesting wallet sign-in...";
     const challenge = await postAuthJson(`${authApiUrl}/auth/challenge`, {
       address,

@@ -145,9 +145,9 @@ ws://127.0.0.1:8788/match
 
 Set `globalThis.EvanopolisConfig` in the served `runtime-config.js` with
 `roomsApiUrl`, `authApiUrl`, and `gameServerUrl` (including the WebSocket path).
-The entry pages also accept explicit `rooms_api_url`, `auth_api_url`, and
-`server_url` query parameters where applicable. Local development keeps the
-localhost endpoint defaults.
+Paid-room invitations use the configuration served by the wrapper. Older
+invites still identify the room, and their endpoint and chain parameters are
+ignored. Local development keeps the localhost endpoint defaults.
 
 For on-chain payments, configure the `payment` object with `chainId`,
 `tokenAddress`, `handlerAddress`, and `adapterAddress`. Use the matching chain
